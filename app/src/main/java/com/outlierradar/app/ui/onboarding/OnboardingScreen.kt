@@ -6,6 +6,7 @@ import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,13 +31,14 @@ import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.HelpOutline
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -50,7 +53,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -63,14 +66,14 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.outlierradar.app.R
 import com.outlierradar.app.data.repository.KeyRepository
 import com.outlierradar.app.data.repository.KeyValidationResult
-import com.outlierradar.app.ui.theme.AccentRed
-import com.outlierradar.app.ui.theme.DarkBackground
-import com.outlierradar.app.ui.theme.DarkSurface
-import com.outlierradar.app.ui.theme.LinkBlue
+import com.outlierradar.app.ui.components.RadarCard
+import com.outlierradar.app.ui.components.RadarStatusPill
+import com.outlierradar.app.ui.theme.RadarRadius
+import com.outlierradar.app.ui.theme.RadarSpacing
+import com.outlierradar.app.ui.theme.radarColors
 import kotlinx.coroutines.launch
 
 @Composable
@@ -83,6 +86,7 @@ fun OnboardingScreen(
   val context = LocalContext.current
   val clipboardManager = LocalClipboardManager.current
   val coroutineScope = rememberCoroutineScope()
+  val radar = MaterialTheme.radarColors
 
   var apiKeyInput by remember { mutableStateOf("") }
   var isPasswordVisible by remember { mutableStateOf(false) }
@@ -105,12 +109,12 @@ fun OnboardingScreen(
       when (val result = keyRepository.testAndSaveKey(trimmed)) {
         is KeyValidationResult.Success -> {
           isLoading = false
-          Toast.makeText(context, "✓ Key connected", Toast.LENGTH_SHORT).show()
+          Toast.makeText(context, "Key connected", Toast.LENGTH_SHORT).show()
           onConnected()
         }
         is KeyValidationResult.QuotaExceededSaved -> {
           isLoading = false
-          Toast.makeText(context, "Key sahi hai, par aaj ka quota khatam. Kal reset hoga.", Toast.LENGTH_LONG).show()
+          Toast.makeText(context, "Key saved, daily quota resets soon.", Toast.LENGTH_LONG).show()
           onConnected()
         }
         is KeyValidationResult.LimitReached -> {
@@ -128,200 +132,215 @@ fun OnboardingScreen(
   Box(
     modifier = modifier
       .fillMaxSize()
-      .background(DarkBackground)
+      .background(MaterialTheme.colorScheme.background)
+      .statusBarsPadding()
       .imePadding()
   ) {
     Column(
       modifier = Modifier
         .fillMaxSize()
         .verticalScroll(rememberScrollState())
-        .padding(horizontal = 24.dp, vertical = 32.dp),
+        .padding(horizontal = RadarSpacing.lg, vertical = RadarSpacing.xl),
       horizontalAlignment = Alignment.CenterHorizontally
     ) {
-      Spacer(modifier = Modifier.height(30.dp))
+      Spacer(modifier = Modifier.height(RadarSpacing.md))
 
-      // Satellite Dish Icon / Illustration
-      Image(
-        painter = painterResource(id = R.drawable.satellite_dish),
-        contentDescription = "Outlier Radar Satellite Dish",
+      Box(
         modifier = Modifier
-          .size(130.dp)
-          .testTag("onboarding_satellite_icon"),
-        contentScale = ContentScale.Fit
-      )
-
-      Spacer(modifier = Modifier.height(20.dp))
-
-      // Title
-      Text(
-        text = "Outlier Radar",
-        fontSize = 32.sp,
-        fontWeight = FontWeight.ExtraBold,
-        color = Color.White,
-        textAlign = TextAlign.Center
-      )
-
-      Spacer(modifier = Modifier.height(6.dp))
-
-      // Subtitle
-      Text(
-        text = "Viral Growth Engine",
-        fontSize = 16.sp,
-        fontWeight = FontWeight.Bold,
-        color = AccentRed,
-        textAlign = TextAlign.Center
-      )
-
-      Spacer(modifier = Modifier.height(28.dp))
-
-      // Description
-      Text(
-        text = "Paste your YouTube Data API v3 key to start finding outlier videos. Your key stays on this device.",
-        fontSize = 15.sp,
-        color = Color(0xFF9CA3AF),
-        textAlign = TextAlign.Center,
-        lineHeight = 22.sp,
-        modifier = Modifier.padding(horizontal = 12.dp)
-      )
-
-      Spacer(modifier = Modifier.height(36.dp))
-
-      // YouTube API Key Input Field
-      OutlinedTextField(
-        value = apiKeyInput,
-        onValueChange = {
-          apiKeyInput = it.trim()
-          if (errorMessage != null) errorMessage = null
-        },
-        label = { Text("YouTube API Key") },
-        singleLine = true,
-        visualTransformation = if (isPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-        keyboardOptions = KeyboardOptions(
-          keyboardType = KeyboardType.Password,
-          imeAction = ImeAction.Done,
-          autoCorrectEnabled = false
-        ),
-        keyboardActions = KeyboardActions(
-          onDone = { executeValidation() }
-        ),
-        isError = errorMessage != null,
-        trailingIcon = {
-          Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(end = 4.dp)
-          ) {
-            // Paste from clipboard button
-            IconButton(
-              onClick = {
-                val clipText = clipboardManager.getText()?.text
-                if (!clipText.isNullOrBlank()) {
-                  apiKeyInput = clipText.trim()
-                  if (errorMessage != null) errorMessage = null
-                }
-              },
-              modifier = Modifier.testTag("paste_key_button")
-            ) {
-              Icon(
-                imageVector = Icons.Default.ContentPaste,
-                contentDescription = "Paste from clipboard",
-                tint = Color(0xFF9CA3AF)
-              )
-            }
-
-            // Eye toggle button
-            IconButton(
-              onClick = { isPasswordVisible = !isPasswordVisible },
-              modifier = Modifier.testTag("toggle_password_visibility")
-            ) {
-              Icon(
-                imageVector = if (isPasswordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                contentDescription = if (isPasswordVisible) "Hide key" else "Show key",
-                tint = Color(0xFF9CA3AF)
-              )
-            }
-          }
-        },
-        shape = RoundedCornerShape(12.dp),
-        colors = OutlinedTextFieldDefaults.colors(
-          focusedContainerColor = DarkSurface,
-          unfocusedContainerColor = DarkSurface,
-          focusedBorderColor = AccentRed,
-          unfocusedBorderColor = Color(0xFF2D2D3D),
-          focusedLabelColor = AccentRed,
-          unfocusedLabelColor = Color(0xFF9CA3AF),
-          focusedTextColor = Color.White,
-          unfocusedTextColor = Color.White
-        ),
-        modifier = Modifier
-          .fillMaxWidth()
-          .testTag("api_key_input_field")
-      )
-
-      // Inline Error Message
-      if (errorMessage != null) {
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-          text = errorMessage ?: "",
-          color = AccentRed,
-          fontSize = 13.sp,
-          textAlign = TextAlign.Start,
+          .size(104.dp)
+          .clip(RoundedCornerShape(RadarRadius.lg))
+          .background(MaterialTheme.colorScheme.surface)
+          .border(1.dp, radar.borderSubtle, RoundedCornerShape(RadarRadius.lg))
+          .padding(RadarSpacing.md),
+        contentAlignment = Alignment.Center
+      ) {
+        Image(
+          painter = painterResource(id = R.drawable.satellite_dish),
+          contentDescription = "Outlier Radar Satellite Dish",
           modifier = Modifier
-            .fillMaxWidth()
-            .testTag("api_key_error_text")
+            .fillMaxSize()
+            .testTag("onboarding_satellite_icon"),
+          contentScale = ContentScale.Fit
         )
       }
 
-      Spacer(modifier = Modifier.height(24.dp))
+      Spacer(modifier = Modifier.height(RadarSpacing.lg))
 
-      // 🚀 Save & Start Button
-      Button(
-        onClick = { executeValidation() },
-        enabled = !isLoading,
-        shape = RoundedCornerShape(28.dp),
-        colors = ButtonDefaults.buttonColors(
-          containerColor = AccentRed,
-          disabledContainerColor = AccentRed.copy(alpha = 0.5f)
-        ),
-        modifier = Modifier
-          .fillMaxWidth()
-          .height(56.dp)
-          .testTag("save_and_start_button")
-      ) {
-        if (isLoading) {
-          CircularProgressIndicator(
-            color = Color.White,
-            modifier = Modifier.size(24.dp),
-            strokeWidth = 2.5.dp
+      Text(
+        text = "Outlier Radar",
+        style = MaterialTheme.typography.displayMedium,
+        color = MaterialTheme.colorScheme.onBackground,
+        textAlign = TextAlign.Center
+      )
+
+      Spacer(modifier = Modifier.height(RadarSpacing.xxs))
+
+      Text(
+        text = "YouTube Shorts Creator Intelligence",
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        textAlign = TextAlign.Center
+      )
+
+      Spacer(modifier = Modifier.height(RadarSpacing.sm))
+
+      Text(
+        text = "Connect your YouTube Data API v3 key to uncover high-multiplier Shorts from emerging channels.",
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.padding(horizontal = RadarSpacing.xs)
+      )
+
+      Spacer(modifier = Modifier.height(RadarSpacing.xl))
+
+      RadarCard {
+        Column(modifier = Modifier.padding(RadarSpacing.md)) {
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+          ) {
+            Text(
+              text = "Connect YouTube API",
+              style = MaterialTheme.typography.titleMedium,
+              color = MaterialTheme.colorScheme.onSurface
+            )
+            RadarStatusPill(
+              text = "On-device Keystore",
+              contentColor = radar.positive,
+              containerColor = radar.positiveContainer,
+              icon = Icons.Default.Lock
+            )
+          }
+
+          Spacer(modifier = Modifier.height(RadarSpacing.sm))
+
+          OutlinedTextField(
+            value = apiKeyInput,
+            onValueChange = {
+              apiKeyInput = it.trim()
+              if (errorMessage != null) errorMessage = null
+            },
+            label = { Text("YouTube API Key") },
+            placeholder = { Text("AIzaSy...") },
+            singleLine = true,
+            visualTransformation = if (isPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(
+              keyboardType = KeyboardType.Password,
+              imeAction = ImeAction.Done,
+              autoCorrectEnabled = false
+            ),
+            keyboardActions = KeyboardActions(
+              onDone = { executeValidation() }
+            ),
+            isError = errorMessage != null,
+            trailingIcon = {
+              Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(end = 4.dp)
+              ) {
+                IconButton(
+                  onClick = {
+                    val clipText = clipboardManager.getText()?.text
+                    if (!clipText.isNullOrBlank()) {
+                      apiKeyInput = clipText.trim()
+                      if (errorMessage != null) errorMessage = null
+                    }
+                  },
+                  modifier = Modifier.testTag("paste_key_button")
+                ) {
+                  Icon(
+                    imageVector = Icons.Default.ContentPaste,
+                    contentDescription = "Paste from clipboard",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                  )
+                }
+
+                IconButton(
+                  onClick = { isPasswordVisible = !isPasswordVisible },
+                  modifier = Modifier.testTag("toggle_password_visibility")
+                ) {
+                  Icon(
+                    imageVector = if (isPasswordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                    contentDescription = if (isPasswordVisible) "Hide key" else "Show key",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                  )
+                }
+              }
+            },
+            shape = RoundedCornerShape(RadarRadius.sm),
+            colors = OutlinedTextFieldDefaults.colors(
+              focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+              unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+              focusedBorderColor = MaterialTheme.colorScheme.primary,
+              unfocusedBorderColor = radar.borderSubtle
+            ),
+            modifier = Modifier
+              .fillMaxWidth()
+              .testTag("api_key_input_field")
           )
-        } else {
+
+          if (errorMessage != null) {
+            Spacer(modifier = Modifier.height(RadarSpacing.xs))
+            Text(
+              text = errorMessage ?: "",
+              style = MaterialTheme.typography.bodySmall,
+              color = radar.danger,
+              modifier = Modifier
+                .fillMaxWidth()
+                .testTag("api_key_error_text")
+            )
+          }
+
+          Spacer(modifier = Modifier.height(RadarSpacing.md))
+
+          Button(
+            onClick = { executeValidation() },
+            enabled = !isLoading,
+            shape = RoundedCornerShape(RadarRadius.sm),
+            colors = ButtonDefaults.buttonColors(
+              containerColor = MaterialTheme.colorScheme.primary,
+              contentColor = MaterialTheme.colorScheme.onPrimary
+            ),
+            modifier = Modifier
+              .fillMaxWidth()
+              .height(52.dp)
+              .testTag("save_and_start_button")
+          ) {
+            if (isLoading) {
+              CircularProgressIndicator(
+                color = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.size(22.dp),
+                strokeWidth = 2.5.dp
+              )
+            } else {
+              Text(
+                text = "Save & Start",
+                style = MaterialTheme.typography.labelLarge
+              )
+            }
+          }
+
+          Spacer(modifier = Modifier.height(RadarSpacing.sm))
+
           Text(
-            text = "🚀 Save & Start",
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold,
-            color = Color.White
+            text = "Encrypted locally with Android Keystore. Never sent to third-party servers.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
           )
         }
       }
 
-      Spacer(modifier = Modifier.height(14.dp))
+      Spacer(modifier = Modifier.height(RadarSpacing.md))
 
-      // Privacy Note
-      Text(
-        text = "Aapki key sirf is phone me encrypted save hoti hai. Kisi server pe nahi jaati.",
-        fontSize = 12.sp,
-        color = Color(0xFF6B7280),
-        textAlign = TextAlign.Center,
-        lineHeight = 16.sp,
-        modifier = Modifier.padding(horizontal = 8.dp)
-      )
-
-      Spacer(modifier = Modifier.height(24.dp))
-
-      // 🔗 Help Link: Get a free API key (Google Cloud Console)
       Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
         modifier = Modifier
+          .clip(RoundedCornerShape(RadarRadius.sm))
           .clickable {
             val intent = Intent(
               Intent.ACTION_VIEW,
@@ -329,30 +348,29 @@ fun OnboardingScreen(
             )
             context.startActivity(intent)
           }
-          .padding(8.dp)
+          .padding(horizontal = RadarSpacing.sm, vertical = RadarSpacing.xs)
           .testTag("get_free_key_link")
       ) {
         Text(
-          text = "🔗 Get a free API key (Google Cloud Console)",
-          color = LinkBlue,
-          fontSize = 14.sp,
-          fontWeight = FontWeight.Medium
+          text = "Get a free API key in Google Cloud Console",
+          style = MaterialTheme.typography.labelLarge,
+          color = MaterialTheme.colorScheme.primary
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Icon(
+          imageVector = Icons.Default.OpenInNew,
+          contentDescription = null,
+          tint = MaterialTheme.colorScheme.primary,
+          modifier = Modifier.size(16.dp)
         )
       }
 
-      Spacer(modifier = Modifier.height(12.dp))
+      Spacer(modifier = Modifier.height(RadarSpacing.sm))
 
-      // Expandable "Key kaise banaye? (2 min)" section
-      Card(
-        modifier = Modifier
-          .fillMaxWidth()
-          .testTag("how_to_create_key_card"),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-          containerColor = DarkSurface.copy(alpha = 0.8f)
-        )
+      RadarCard(
+        modifier = Modifier.testTag("how_to_create_key_card")
       ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column(modifier = Modifier.padding(RadarSpacing.md)) {
           Row(
             modifier = Modifier
               .fillMaxWidth()
@@ -362,21 +380,20 @@ fun OnboardingScreen(
             Icon(
               imageVector = Icons.Default.HelpOutline,
               contentDescription = null,
-              tint = LinkBlue,
+              tint = MaterialTheme.colorScheme.secondary,
               modifier = Modifier.size(18.dp)
             )
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(RadarSpacing.xs))
             Text(
-              text = "Key kaise banaye? (2 min)",
-              fontSize = 14.sp,
-              fontWeight = FontWeight.SemiBold,
-              color = Color.White
+              text = "How to create a key (2 min)",
+              style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+              color = MaterialTheme.colorScheme.onSurface
             )
             Spacer(modifier = Modifier.weight(1f))
             Icon(
               imageVector = if (isGuideExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
               contentDescription = if (isGuideExpanded) "Collapse" else "Expand",
-              tint = Color(0xFF9CA3AF)
+              tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
           }
 
@@ -384,23 +401,24 @@ fun OnboardingScreen(
             Column(
               modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 12.dp)
+                .padding(top = RadarSpacing.sm),
+              verticalArrangement = Arrangement.spacedBy(RadarSpacing.xs)
             ) {
+              HorizontalDivider(color = radar.borderSubtle)
+              Spacer(modifier = Modifier.height(RadarSpacing.xxs))
               val steps = listOf(
-                "1) Google Cloud Console kholo aur ek project banao",
-                "2) \"YouTube Data API v3\" search karke Enable dabao",
-                "3) APIs & Services → Credentials → Create Credentials → API key",
-                "4) Key pe click karo → API restrictions → sirf \"YouTube Data API v3\" select karo → Save",
-                "5) Key copy karke yaha paste karo"
+                "1. Open Google Cloud Console and create or select a project.",
+                "2. Search for \"YouTube Data API v3\" and click Enable.",
+                "3. Go to APIs & Services → Credentials → Create Credentials → API key.",
+                "4. Restrict the key to \"YouTube Data API v3\" only, then save.",
+                "5. Copy the key and paste it into the field above."
               )
 
               steps.forEach { step ->
                 Text(
                   text = step,
-                  fontSize = 13.sp,
-                  color = Color(0xFFD1D5DB),
-                  lineHeight = 18.sp,
-                  modifier = Modifier.padding(vertical = 4.dp)
+                  style = MaterialTheme.typography.bodySmall,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
               }
             }
@@ -408,7 +426,7 @@ fun OnboardingScreen(
         }
       }
 
-      Spacer(modifier = Modifier.height(24.dp))
+      Spacer(modifier = Modifier.height(RadarSpacing.xl))
     }
   }
 }

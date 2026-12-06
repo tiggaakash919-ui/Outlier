@@ -18,9 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Divider
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -37,13 +35,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.outlierradar.app.domain.DebugStats
-import com.outlierradar.app.ui.theme.AccentRed
-import com.outlierradar.app.ui.theme.BadgeGreen
-import com.outlierradar.app.ui.theme.BadgeYellow
-import com.outlierradar.app.ui.theme.PrimaryViolet
-import com.outlierradar.app.ui.theme.SecondaryCyan
+import com.outlierradar.app.ui.theme.RadarRadius
+import com.outlierradar.app.ui.theme.RadarSpacing
+import com.outlierradar.app.ui.theme.radarColors
+import com.outlierradar.app.ui.theme.tabular
 import kotlin.math.max
 
 @Composable
@@ -55,17 +51,13 @@ fun DebugCard(
   var isExpanded by remember(debugStats.finalOutliers, defaultExpanded) {
     mutableStateOf(defaultExpanded)
   }
+  val radar = MaterialTheme.radarColors
 
-  Card(
-    modifier = modifier
-      .fillMaxWidth()
-      .testTag("debug_stats_card"),
-    shape = RoundedCornerShape(16.dp),
-    colors = CardDefaults.cardColors(
-      containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
-    )
+  RadarCard(
+    modifier = modifier.testTag("debug_stats_card"),
+    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
   ) {
-    Column(modifier = Modifier.padding(14.dp)) {
+    Column(modifier = Modifier.padding(RadarSpacing.md)) {
       Row(
         modifier = Modifier
           .fillMaxWidth()
@@ -76,14 +68,13 @@ fun DebugCard(
         Icon(
           imageVector = Icons.Default.BugReport,
           contentDescription = null,
-          tint = SecondaryCyan,
+          tint = MaterialTheme.colorScheme.secondary,
           modifier = Modifier.size(18.dp)
         )
-        Spacer(modifier = Modifier.width(8.dp))
+        Spacer(modifier = Modifier.width(RadarSpacing.xs))
         Text(
-          text = "Search Pipeline & Quota Debug",
-          fontSize = 13.sp,
-          fontWeight = FontWeight.SemiBold,
+          text = "Search Pipeline & Quota Diagnostics",
+          style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
           color = MaterialTheme.colorScheme.onSurface
         )
         Spacer(modifier = Modifier.weight(1f))
@@ -98,25 +89,20 @@ fun DebugCard(
         Column(
           modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 10.dp)
+            .padding(top = RadarSpacing.sm)
             .testTag("debug_stats_content")
         ) {
-          Divider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
-          Spacer(modifier = Modifier.height(10.dp))
+          HorizontalDivider(color = radar.borderSubtle)
+          Spacer(modifier = Modifier.height(RadarSpacing.sm))
 
-          Text(
-            text = "Pipeline Funnel",
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface
-          )
-          Spacer(modifier = Modifier.height(8.dp))
+          RadarSectionLabel(text = "Pipeline Funnel")
+          Spacer(modifier = Modifier.height(RadarSpacing.xs))
 
           FunnelChart(stats = debugStats)
 
-          Spacer(modifier = Modifier.height(10.dp))
-          Divider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
-          Spacer(modifier = Modifier.height(8.dp))
+          Spacer(modifier = Modifier.height(RadarSpacing.sm))
+          HorizontalDivider(color = radar.borderSubtle)
+          Spacer(modifier = Modifier.height(RadarSpacing.xs))
 
           val detailLines = listOf(
             "unique channels: ${debugStats.uniqueChannels}",
@@ -133,10 +119,12 @@ fun DebugCard(
           detailLines.forEach { line ->
             Text(
               text = line,
-              fontFamily = FontFamily.Monospace,
-              fontSize = 11.sp,
-              color = if (line.startsWith("Cost:") || line.startsWith("Cache")) SecondaryCyan
-              else MaterialTheme.colorScheme.onSurfaceVariant,
+              style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+              color = if (line.startsWith("Cost:") || line.startsWith("Cache")) {
+                MaterialTheme.colorScheme.secondary
+              } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+              },
               modifier = Modifier.padding(vertical = 2.dp)
             )
           }
@@ -154,13 +142,14 @@ private data class FunnelStage(
 
 @Composable
 private fun FunnelChart(stats: DebugStats) {
+  val radar = MaterialTheme.radarColors
   val stages = listOf(
-    FunnelStage("searchReturned", stats.searchReturned, PrimaryViolet),
-    FunnelStage("duration", stats.afterDurationFilter, SecondaryCyan),
-    FunnelStage("minViews", stats.afterMinViewsFilter, Color(0xFF4FC3F7)),
-    FunnelStage("subs", stats.afterSubsFilter, BadgeYellow),
-    FunnelStage("median", stats.channelsPassingMedian, Color(0xFFFFA726)),
-    FunnelStage("multiplier", stats.finalOutliers, if (stats.finalOutliers > 0) BadgeGreen else AccentRed)
+    FunnelStage("searchReturned", stats.searchReturned, MaterialTheme.colorScheme.primary),
+    FunnelStage("duration", stats.afterDurationFilter, MaterialTheme.colorScheme.secondary),
+    FunnelStage("minViews", stats.afterMinViewsFilter, MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)),
+    FunnelStage("subs", stats.afterSubsFilter, radar.warning),
+    FunnelStage("median", stats.channelsPassingMedian, radar.warning.copy(alpha = 0.85f)),
+    FunnelStage("multiplier", stats.finalOutliers, if (stats.finalOutliers > 0) radar.positive else radar.danger)
   )
   val top = max(1, stages.maxOfOrNull { it.value } ?: 1)
 
@@ -175,29 +164,27 @@ private fun FunnelChart(stats: DebugStats) {
       ) {
         Text(
           text = stage.label,
-          fontSize = 11.sp,
-          fontWeight = FontWeight.Medium,
+          style = MaterialTheme.typography.labelSmall,
           color = MaterialTheme.colorScheme.onSurface,
-          modifier = Modifier.width(92.dp)
+          modifier = Modifier.width(96.dp)
         )
         Box(
           modifier = Modifier
             .weight(1f)
-            .height(18.dp)
-            .clip(RoundedCornerShape(6.dp))
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.7f))
+            .height(20.dp)
+            .clip(RoundedCornerShape(RadarRadius.xs))
+            .background(MaterialTheme.colorScheme.surface)
         ) {
           Box(
             modifier = Modifier
               .fillMaxWidth(fraction)
-              .height(18.dp)
-              .clip(RoundedCornerShape(6.dp))
+              .height(20.dp)
+              .clip(RoundedCornerShape(RadarRadius.xs))
               .background(stage.color.copy(alpha = 0.85f))
           )
           Text(
             text = stage.value.toString(),
-            fontSize = 10.sp,
-            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.labelSmall.tabular().copy(fontWeight = FontWeight.SemiBold),
             color = Color.White,
             modifier = Modifier
               .align(Alignment.CenterStart)
@@ -208,9 +195,9 @@ private fun FunnelChart(stats: DebugStats) {
         val dropText = if (index == 0) "" else "-$drop"
         Text(
           text = dropText,
-          fontSize = 10.sp,
-          color = if (drop > 0) AccentRed else MaterialTheme.colorScheme.onSurfaceVariant,
-          modifier = Modifier.width(34.dp)
+          style = MaterialTheme.typography.labelSmall.tabular(),
+          color = if (drop > 0) radar.danger else MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.width(36.dp)
         )
       }
     }

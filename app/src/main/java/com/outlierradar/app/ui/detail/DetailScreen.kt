@@ -1,7 +1,6 @@
 package com.outlierradar.app.ui.detail
 
 import android.Manifest
-import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -30,7 +29,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
@@ -44,11 +43,10 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -56,6 +54,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -66,21 +65,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.outlierradar.app.data.local.TrackedVideoEntity
 import com.outlierradar.app.data.local.ViewSnapshotEntity
 import com.outlierradar.app.data.local.WatchedChannelEntity
 import com.outlierradar.app.domain.AiAnalysis
 import com.outlierradar.app.domain.AiUiState
+import com.outlierradar.app.domain.BadgeTier
 import com.outlierradar.app.domain.ContentPackUiState
 import com.outlierradar.app.domain.OutlierCalculator
 import com.outlierradar.app.domain.OutlierVideo
@@ -88,12 +90,15 @@ import com.outlierradar.app.domain.VelocityCalculator
 import com.outlierradar.app.domain.VelocityState
 import com.outlierradar.app.domain.VelocityTrend
 import com.outlierradar.app.ui.components.OutlierScoreRing
+import com.outlierradar.app.ui.components.RadarCard
+import com.outlierradar.app.ui.components.RadarMetricTile
+import com.outlierradar.app.ui.components.RadarSectionLabel
+import com.outlierradar.app.ui.components.RadarStatusPill
 import com.outlierradar.app.ui.components.ViewsVsMedianBar
-import com.outlierradar.app.ui.theme.AccentRed
-import com.outlierradar.app.ui.theme.BadgeGreen
-import com.outlierradar.app.ui.theme.BadgeYellow
-import com.outlierradar.app.ui.theme.PrimaryViolet
-import com.outlierradar.app.ui.theme.SecondaryCyan
+import com.outlierradar.app.ui.theme.RadarRadius
+import com.outlierradar.app.ui.theme.RadarSpacing
+import com.outlierradar.app.ui.theme.radarColors
+import com.outlierradar.app.ui.theme.tabular
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -119,6 +124,7 @@ fun DetailScreen(
   modifier: Modifier = Modifier
 ) {
   val context = LocalContext.current
+  val radar = MaterialTheme.radarColors
   val velocity = remember(snapshots) { VelocityCalculator.compute(snapshots) }
   val isWatchlisted = tracked?.isWatchlisted == true
   val isChannelWatched = remember(video?.channelId, watchedChannels) {
@@ -139,131 +145,258 @@ fun DetailScreen(
 
   LaunchedEffect(video?.videoId) {
     val v = video ?: return@LaunchedEffect
-    // Auto-load embedded AI analysis for the selected video.
     onAnalyzeAi(v, false)
   }
 
   Scaffold(
+    containerColor = MaterialTheme.colorScheme.background,
     topBar = {
-      TopAppBar(
-        title = { Text("Outlier Detail", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        navigationIcon = {
-          IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back") }
-        }
-      )
+      Column {
+        TopAppBar(
+          title = {
+            Text(
+              "Outlier Analysis",
+              style = MaterialTheme.typography.titleLarge,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis
+            )
+          },
+          navigationIcon = {
+            IconButton(onClick = onBack) {
+              Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+            }
+          },
+          actions = {
+            if (video != null) {
+              IconButton(onClick = { onSaveToggle(video) }) {
+                Icon(
+                  imageVector = if (video.isSaved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                  contentDescription = if (video.isSaved) "Remove from saved" else "Save video",
+                  tint = if (video.isSaved) radar.danger else MaterialTheme.colorScheme.onSurface
+                )
+              }
+              IconButton(onClick = { openYouTubeVideo(context, video.videoId) }) {
+                Icon(
+                  imageVector = Icons.Default.OpenInNew,
+                  contentDescription = "Open in YouTube"
+                )
+              }
+            }
+          },
+          colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = MaterialTheme.colorScheme.surface
+          )
+        )
+        HorizontalDivider(color = radar.borderSubtle.copy(alpha = 0.7f))
+      }
     },
     modifier = modifier
   ) { innerPadding ->
     if (video == null) {
-      Box(modifier = Modifier.fillMaxSize().padding(innerPadding), contentAlignment = Alignment.Center) {
-        Text("No video selected")
+      Box(
+        modifier = Modifier
+          .fillMaxSize()
+          .padding(innerPadding),
+        contentAlignment = Alignment.Center
+      ) {
+        Text("No video selected", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
       }
       return@Scaffold
     }
+
+    val tierColor = when (OutlierCalculator.getBadgeTier(video.outlierMultiplier)) {
+      BadgeTier.MEGA -> radar.positive
+      BadgeTier.HIGH -> radar.warning
+      BadgeTier.LOW -> radar.neutral
+    }
+    val score = remember(video) { OutlierCalculator.calculateOutlierScore(video) }
 
     Column(
       modifier = Modifier
         .fillMaxSize()
         .padding(innerPadding)
         .verticalScroll(rememberScrollState())
-        .padding(16.dp),
-      verticalArrangement = Arrangement.spacedBy(14.dp)
+        .padding(horizontal = RadarSpacing.md, vertical = RadarSpacing.md),
+      verticalArrangement = Arrangement.spacedBy(RadarSpacing.md)
     ) {
-      // Embedded thumbnail + header
-      Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-        Column(modifier = Modifier.padding(12.dp)) {
+      // 1. Hero Identity & Outlier Signal Card
+      RadarCard {
+        Column(modifier = Modifier.padding(RadarSpacing.md)) {
           AsyncImage(
             model = video.thumbnailUrl,
             contentDescription = video.title,
             contentScale = ContentScale.Crop,
             modifier = Modifier
               .fillMaxWidth()
-              .height(220.dp)
-              .clip(RoundedCornerShape(12.dp))
-              .background(Color(0xFF222222))
+              .height(210.dp)
+              .clip(RoundedCornerShape(RadarRadius.sm))
+              .background(MaterialTheme.colorScheme.surfaceVariant)
           )
-          Spacer(modifier = Modifier.height(10.dp))
-          Text(video.title, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurface)
+          Spacer(modifier = Modifier.height(RadarSpacing.sm))
+          Text(
+            video.title,
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurface
+          )
           Spacer(modifier = Modifier.height(4.dp))
           Text(
-            "${video.channelTitle} • ${OutlierCalculator.formatSubscribers(video.subscriberCount, video.hiddenSubscriberCount)}",
-            fontSize = 13.sp,
+            "${video.channelTitle} · ${OutlierCalculator.formatSubscribers(video.subscriberCount, video.hiddenSubscriberCount)} subs",
+            style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
           )
-          Spacer(modifier = Modifier.height(8.dp))
-          Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlierScoreRing(score = OutlierCalculator.calculateOutlierScore(video))
-            Column {
-              Text("${OutlierCalculator.formatMultiplier(video.outlierMultiplier)}x outlier", fontWeight = FontWeight.Bold, color = OutlierCalculator.getBadgeColor(video.outlierMultiplier))
-              Text("${OutlierCalculator.formatCompactNumber(video.views)} views • median ${OutlierCalculator.formatCompactNumber(video.channelMedianViews)}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-              Text(OutlierCalculator.formatVideoAge(video.publishedAt), fontSize = 12.sp, color = SecondaryCyan)
+          Spacer(modifier = Modifier.height(RadarSpacing.sm))
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(RadarSpacing.sm)
+          ) {
+            OutlierScoreRing(score = score, sizeDp = 48)
+            Column(modifier = Modifier.weight(1f)) {
+              Text(
+                "${OutlierCalculator.formatMultiplier(video.outlierMultiplier)}x outlier",
+                style = MaterialTheme.typography.titleMedium.tabular().copy(fontWeight = FontWeight.Bold),
+                color = tierColor
+              )
+              Text(
+                "${OutlierCalculator.formatCompactNumber(video.views)} views vs ${OutlierCalculator.formatCompactNumber(video.channelMedianViews)} channel median",
+                style = MaterialTheme.typography.bodySmall.tabular(),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+              )
+              Text(
+                "Published ${OutlierCalculator.formatVideoAge(video.publishedAt)}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.secondary
+              )
             }
           }
-          Spacer(modifier = Modifier.height(10.dp))
+          Spacer(modifier = Modifier.height(RadarSpacing.sm))
           ViewsVsMedianBar(views = video.views, median = video.channelMedianViews, modifier = Modifier.fillMaxWidth())
         }
       }
 
-      // All stats
-      Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-          Text("All stats", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-          StatRow("Views", OutlierCalculator.formatCompactNumber(video.views))
-          StatRow("Likes", OutlierCalculator.formatCompactNumber(video.likes))
-          StatRow("Comments", OutlierCalculator.formatCompactNumber(video.comments))
-          StatRow("Duration", "${video.durationSeconds}s")
-          StatRow("Published", if (video.publishedAt.length >= 10) video.publishedAt.substring(0, 10) else video.publishedAt)
-          StatRow("Age", OutlierCalculator.formatVideoAge(video.publishedAt))
-          StatRow("Subscribers", OutlierCalculator.formatSubscribers(video.subscriberCount, video.hiddenSubscriberCount))
-          StatRow("Channel median", OutlierCalculator.formatCompactNumber(video.channelMedianViews))
-          StatRow("Trimmed mean", OutlierCalculator.formatCompactNumber(video.channelTrimmedMeanViews))
-          StatRow("P90", OutlierCalculator.formatCompactNumber(video.channelP90Views))
-          StatRow("Multiplier", "${OutlierCalculator.formatMultiplier(video.outlierMultiplier)}x")
-          StatRow("Views/Sub", String.format(Locale.US, "%.2f", video.viewsPerSub))
-          StatRow("Score", OutlierCalculator.calculateOutlierScore(video).toString())
-          StatRow("Short status", video.shortStatus.name)
-          if (video.tags.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(4.dp))
-            Text("Tags: ${video.tags.take(12).joinToString(", ")}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-          }
+      // 2. Primary Analytics KPI Grid (2 rows x 3 columns)
+      Column(verticalArrangement = Arrangement.spacedBy(RadarSpacing.xs)) {
+        RadarSectionLabel(text = "Performance Snapshot")
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RadarSpacing.xs)) {
+          RadarMetricTile(
+            label = "Views",
+            value = OutlierCalculator.formatCompactNumber(video.views),
+            modifier = Modifier.weight(1f)
+          )
+          RadarMetricTile(
+            label = "Multiplier",
+            value = "${OutlierCalculator.formatMultiplier(video.outlierMultiplier)}x",
+            valueColor = tierColor,
+            modifier = Modifier.weight(1f)
+          )
+          RadarMetricTile(
+            label = "Views / Sub",
+            value = String.format(Locale.US, "%.1fx", video.viewsPerSub),
+            valueColor = MaterialTheme.colorScheme.secondary,
+            modifier = Modifier.weight(1f)
+          )
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RadarSpacing.xs)) {
+          RadarMetricTile(
+            label = "Channel Med",
+            value = OutlierCalculator.formatCompactNumber(video.channelMedianViews),
+            modifier = Modifier.weight(1f)
+          )
+          RadarMetricTile(
+            label = "Likes",
+            value = OutlierCalculator.formatCompactNumber(video.likes),
+            modifier = Modifier.weight(1f)
+          )
+          RadarMetricTile(
+            label = "Duration",
+            value = "${video.durationSeconds}s",
+            modifier = Modifier.weight(1f)
+          )
         }
       }
 
-      // Actions: Open in YouTube (app + fallback), Open channel, Find similar, Save/Watchlist
-      Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-          Text("Actions", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-          FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { openYouTubeVideo(context, video.videoId) }) {
-              Icon(Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
+      // 3. Quick Actions
+      RadarCard {
+        Column(modifier = Modifier.padding(RadarSpacing.md), verticalArrangement = Arrangement.spacedBy(RadarSpacing.xs)) {
+          RadarSectionLabel(text = "Actions")
+          FlowRow(horizontalArrangement = Arrangement.spacedBy(RadarSpacing.xs), verticalArrangement = Arrangement.spacedBy(RadarSpacing.xs)) {
+            Button(
+              onClick = { openYouTubeVideo(context, video.videoId) },
+              shape = RoundedCornerShape(RadarRadius.sm),
+              colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
+              )
+            ) {
+              Icon(Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
               Spacer(Modifier.width(6.dp))
               Text("Open in YouTube")
             }
-            OutlinedButton(onClick = { openYouTubeChannel(context, video.channelId) }) {
+            OutlinedButton(
+              onClick = { openYouTubeChannel(context, video.channelId) },
+              shape = RoundedCornerShape(RadarRadius.sm)
+            ) {
               Text("Open channel")
             }
-            OutlinedButton(onClick = { onFindSimilar(video) }) {
+            OutlinedButton(
+              onClick = { onFindSimilar(video) },
+              shape = RoundedCornerShape(RadarRadius.sm)
+            ) {
               Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(16.dp))
               Spacer(Modifier.width(4.dp))
               Text("Find similar")
             }
-          }
-          FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilledTonalButton(onClick = { onSaveToggle(video) }) {
-              Icon(if (video.isSaved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder, contentDescription = null, modifier = Modifier.size(18.dp))
-              Spacer(Modifier.width(6.dp))
+            FilledTonalButton(
+              onClick = { onSaveToggle(video) },
+              shape = RoundedCornerShape(RadarRadius.sm)
+            ) {
+              Icon(if (video.isSaved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder, contentDescription = null, modifier = Modifier.size(16.dp))
+              Spacer(Modifier.width(4.dp))
               Text(if (video.isSaved) "Saved" else "Save")
             }
-            FilledTonalButton(onClick = { onWatchlistToggle(video) }) {
-              Icon(Icons.Default.Visibility, contentDescription = null, tint = if (isWatchlisted) PrimaryViolet else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp))
-              Spacer(Modifier.width(6.dp))
+            FilledTonalButton(
+              onClick = { onWatchlistToggle(video) },
+              shape = RoundedCornerShape(RadarRadius.sm)
+            ) {
+              Icon(
+                Icons.Default.Visibility,
+                contentDescription = null,
+                tint = if (isWatchlisted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(16.dp)
+              )
+              Spacer(Modifier.width(4.dp))
               Text(if (isWatchlisted) "Watchlisted" else "Watchlist")
             }
           }
         }
       }
 
-      // Embedded AI analysis
+      // 4. Detailed Channel & Baseline Metrics
+      RadarCard {
+        Column(modifier = Modifier.padding(RadarSpacing.md), verticalArrangement = Arrangement.spacedBy(RadarSpacing.xs)) {
+          RadarSectionLabel(text = "Baseline & Metadata")
+          StatRow("Comments", OutlierCalculator.formatCompactNumber(video.comments))
+          StatRow("Published", if (video.publishedAt.length >= 10) video.publishedAt.substring(0, 10) else video.publishedAt)
+          StatRow("Subscribers", OutlierCalculator.formatSubscribers(video.subscriberCount, video.hiddenSubscriberCount))
+          StatRow("Channel trimmed mean", OutlierCalculator.formatCompactNumber(video.channelTrimmedMeanViews))
+          StatRow("Channel P90", OutlierCalculator.formatCompactNumber(video.channelP90Views))
+          StatRow("Outlier score", score.toString())
+          StatRow("Short verification", video.shortStatus.name.lowercase().replace('_', ' '))
+          if (video.tags.isNotEmpty()) {
+            HorizontalDivider(color = radar.borderSubtle.copy(alpha = 0.6f))
+            Text(
+              text = "Tags: ${video.tags.take(12).joinToString(", ")}",
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+          }
+        }
+      }
+
+      // 5. Real Velocity & Area Line Chart
+      VelocityCard(velocity = velocity, snapshots = snapshots)
+      ViewsChartCard(snapshots = snapshots)
+
+      // 6. Embedded AI Analysis
       AiAnalysisCard(
         video = video,
         aiUiState = aiUiState,
@@ -271,64 +404,88 @@ fun DetailScreen(
         onAnalyze = { force -> onAnalyzeAi(video, force) }
       )
 
-      // Create Pack (filmable concept + titles/hooks/shots)
-      Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-          Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+      // 7. Create Content Pack
+      RadarCard {
+        Column(modifier = Modifier.padding(RadarSpacing.md), verticalArrangement = Arrangement.spacedBy(RadarSpacing.xs)) {
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxWidth()
+          ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-              Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = PrimaryViolet)
-              Spacer(Modifier.width(8.dp))
-              Text("Create Pack (filmable)", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+              Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+              Spacer(Modifier.width(RadarSpacing.xs))
+              Text("Content Pack", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold))
             }
             IconButton(onClick = { onGenerateContentPack(video, true) }) {
-              Icon(Icons.Default.Refresh, contentDescription = "Regenerate", tint = SecondaryCyan)
+              Icon(Icons.Default.Refresh, contentDescription = "Regenerate", tint = MaterialTheme.colorScheme.secondary)
             }
           }
-          Text("Outlier se replicate karne ka ready-to-film pack.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+          Text(
+            "Ready-to-film adaptation concepts, hooks, titles, and shot list.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+          )
           when (contentPackUiState) {
             is ContentPackUiState.Idle -> {
-              Button(onClick = { onGenerateContentPack(video, false) }, colors = ButtonDefaults.buttonColors(containerColor = PrimaryViolet)) {
+              Button(
+                onClick = { onGenerateContentPack(video, false) },
+                shape = RoundedCornerShape(RadarRadius.sm),
+                colors = ButtonDefaults.buttonColors(
+                  containerColor = MaterialTheme.colorScheme.primary,
+                  contentColor = MaterialTheme.colorScheme.onPrimary
+                )
+              ) {
                 Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp)); Text("Generate Content Pack", color = Color.White)
+                Spacer(Modifier.width(6.dp))
+                Text("Generate Content Pack")
               }
             }
             is ContentPackUiState.Loading -> {
               Row(verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = PrimaryViolet)
-                Spacer(Modifier.width(8.dp))
-                Text("Pack generate ho raha hai...", fontSize = 13.sp, color = SecondaryCyan)
+                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.width(RadarSpacing.xs))
+                Text("Generating pack...", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
               }
             }
             is ContentPackUiState.Error -> {
-              Text((contentPackUiState as ContentPackUiState.Error).message, fontSize = 13.sp, color = AccentRed)
-              Button(onClick = { onGenerateContentPack(video, true) }, colors = ButtonDefaults.buttonColors(containerColor = AccentRed)) {
-                Text("Try again", color = Color.White)
+              Text(contentPackUiState.message, style = MaterialTheme.typography.bodySmall, color = radar.danger)
+              Button(
+                onClick = { onGenerateContentPack(video, true) },
+                shape = RoundedCornerShape(RadarRadius.sm),
+                colors = ButtonDefaults.buttonColors(containerColor = radar.danger, contentColor = Color.White)
+              ) {
+                Text("Try again")
               }
             }
             is ContentPackUiState.Success -> {
-              val pack = (contentPackUiState as ContentPackUiState.Success).pack
+              val pack = contentPackUiState.pack
               if (pack.filmableConcepts.isNotEmpty()) {
-                Text("Concepts", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = PrimaryViolet)
-                pack.filmableConcepts.forEachIndexed { i, c -> Text("${i + 1}. $c", fontSize = 13.sp) }
+                Text("Concepts", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                pack.filmableConcepts.forEachIndexed { i, c -> Text("${i + 1}. $c", style = MaterialTheme.typography.bodySmall) }
               }
               if (pack.titleIdeas.isNotEmpty()) {
-                Text("Titles", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = PrimaryViolet)
-                pack.titleIdeas.forEach { Text("• $it", fontSize = 13.sp) }
+                Text("Titles", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                pack.titleIdeas.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
               }
               if (pack.hookIdeas.isNotEmpty()) {
-                Text("Hooks", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = PrimaryViolet)
-                pack.hookIdeas.forEach { Text("• $it", fontSize = 13.sp) }
+                Text("Hooks", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                pack.hookIdeas.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
               }
               if (pack.shotList.isNotEmpty()) {
-                Text("Shot list", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = PrimaryViolet)
-                pack.shotList.forEachIndexed { i, s -> Text("${i + 1}. ${s.shot} — ${s.visual} / ${s.audio}", fontSize = 12.sp) }
+                Text("Shot list", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                pack.shotList.forEachIndexed { i, s -> Text("${i + 1}. ${s.shot} — ${s.visual} / ${s.audio}", style = MaterialTheme.typography.bodySmall) }
               }
               if (pack.bRollIdeas.isNotEmpty()) {
-                Text("B-roll", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = PrimaryViolet)
-                pack.bRollIdeas.forEach { Text("• $it", fontSize = 12.sp) }
+                Text("B-roll", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                pack.bRollIdeas.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
               }
-              if (pack.postingTime.isNotBlank()) Text("Posting: ${pack.postingTime}", fontSize = 12.sp, color = SecondaryCyan)
-              if (pack.hashtags.isNotEmpty()) Text("Tags: ${pack.hashtags.joinToString(" ")}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+              if (pack.postingTime.isNotBlank()) {
+                Text("Posting: ${pack.postingTime}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+              }
+              if (pack.hashtags.isNotEmpty()) {
+                Text("Tags: ${pack.hashtags.joinToString(" ")}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+              }
               val packText = buildString {
                 appendLine("Content Pack: ${video.title}")
                 if (pack.filmableConcepts.isNotEmpty()) { appendLine("\nConcepts:"); pack.filmableConcepts.forEach { appendLine("- $it") } }
@@ -338,14 +495,16 @@ fun DetailScreen(
                 if (pack.bRollIdeas.isNotEmpty()) { appendLine("\nB-roll:"); pack.bRollIdeas.forEach { appendLine("- $it") } }
                 if (pack.postingTime.isNotBlank()) appendLine("\nPosting: ${pack.postingTime}")
               }
-              Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { copyText(context, "Content Pack", packText) }) {
+              Row(horizontalArrangement = Arrangement.spacedBy(RadarSpacing.xs)) {
+                OutlinedButton(onClick = { copyText(context, "Content Pack", packText) }, shape = RoundedCornerShape(RadarRadius.sm)) {
                   Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp))
-                  Spacer(Modifier.width(4.dp)); Text("Copy", fontSize = 12.sp)
+                  Spacer(Modifier.width(4.dp))
+                  Text("Copy", style = MaterialTheme.typography.labelMedium)
                 }
-                OutlinedButton(onClick = { shareText(context, "Outlier Content Pack", packText) }) {
+                OutlinedButton(onClick = { shareText(context, "Outlier Content Pack", packText) }, shape = RoundedCornerShape(RadarRadius.sm)) {
                   Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(15.dp))
-                  Spacer(Modifier.width(4.dp)); Text("Share", fontSize = 12.sp)
+                  Spacer(Modifier.width(4.dp))
+                  Text("Share", style = MaterialTheme.typography.labelMedium)
                 }
               }
             }
@@ -353,11 +512,7 @@ fun DetailScreen(
         }
       }
 
-      // no auto-trigger; user taps Generate
-
-      VelocityCard(velocity = velocity, snapshots = snapshots)
-      ViewsChartCard(snapshots = snapshots)
-
+      // 8. Watch Channel Card
       WatchedChannelCard(
         video = video,
         isWatched = isChannelWatched,
@@ -377,9 +532,14 @@ fun DetailScreen(
 
 @Composable
 private fun StatRow(label: String, value: String) {
-  Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-    Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Text(value, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+  Row(
+    modifier = Modifier
+      .fillMaxWidth()
+      .padding(vertical = 2.dp),
+    horizontalArrangement = Arrangement.SpaceBetween
+  ) {
+    Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(value, style = MaterialTheme.typography.bodySmall.tabular().copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.onSurface)
   }
 }
 
@@ -391,47 +551,61 @@ private fun AiAnalysisCard(
   onAnalyze: (Boolean) -> Unit
 ) {
   val context = LocalContext.current
-  Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+  val radar = MaterialTheme.radarColors
+
+  RadarCard {
+    Column(modifier = Modifier.padding(RadarSpacing.md), verticalArrangement = Arrangement.spacedBy(RadarSpacing.xs)) {
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+        modifier = Modifier.fillMaxWidth()
+      ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-          Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = PrimaryViolet)
-          Spacer(Modifier.width(8.dp))
-          Text("AI Analysis (Gemini)", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+          Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+          Spacer(Modifier.width(RadarSpacing.xs))
+          Text("AI Breakdown", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold))
         }
-        Row {
-          IconButton(onClick = { onAnalyze(true) }) { Icon(Icons.Default.Refresh, contentDescription = "Regenerate", tint = SecondaryCyan) }
+        IconButton(onClick = { onAnalyze(true) }) {
+          Icon(Icons.Default.Refresh, contentDescription = "Regenerate", tint = MaterialTheme.colorScheme.secondary)
         }
       }
-      Text("Language: $aiLanguage • metadata + thumbnail only", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      Text(
+        "Language: $aiLanguage · metadata + thumbnail signals",
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+      )
 
       when (aiUiState) {
         is AiUiState.Idle, is AiUiState.Loading -> {
           Row(verticalAlignment = Alignment.CenterVertically) {
-            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = PrimaryViolet)
-            Spacer(Modifier.width(8.dp))
-            Text("AI analysis load ho raha hai...", fontSize = 13.sp, color = SecondaryCyan)
+            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(RadarSpacing.xs))
+            Text("Analyzing video signals...", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
           }
         }
         is AiUiState.Error -> {
-          Text(aiUiState.message, fontSize = 13.sp, color = AccentRed)
-          Button(onClick = { onAnalyze(true) }, colors = ButtonDefaults.buttonColors(containerColor = AccentRed)) {
-            Text("Try again", color = Color.White)
+          Text(aiUiState.message, style = MaterialTheme.typography.bodySmall, color = radar.danger)
+          Button(
+            onClick = { onAnalyze(true) },
+            shape = RoundedCornerShape(RadarRadius.sm),
+            colors = ButtonDefaults.buttonColors(containerColor = radar.danger, contentColor = Color.White)
+          ) {
+            Text("Try again")
           }
         }
         is AiUiState.Success -> {
           val text = buildAnalysisText(video, aiUiState.analysis)
           AnalysisTextBlocks(aiUiState.analysis)
-          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { copyText(context, "AI Analysis", text) }) {
+          Row(horizontalArrangement = Arrangement.spacedBy(RadarSpacing.xs)) {
+            OutlinedButton(onClick = { copyText(context, "AI Analysis", text) }, shape = RoundedCornerShape(RadarRadius.sm)) {
               Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp))
               Spacer(Modifier.width(4.dp))
-              Text("Copy all", fontSize = 12.sp)
+              Text("Copy all", style = MaterialTheme.typography.labelMedium)
             }
-            OutlinedButton(onClick = { shareText(context, "Outlier AI Analysis", text) }) {
+            OutlinedButton(onClick = { shareText(context, "Outlier AI Analysis", text) }, shape = RoundedCornerShape(RadarRadius.sm)) {
               Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(15.dp))
               Spacer(Modifier.width(4.dp))
-              Text("Share as text", fontSize = 12.sp)
+              Text("Share", style = MaterialTheme.typography.labelMedium)
             }
           }
         }
@@ -452,7 +626,7 @@ private fun AnalysisTextBlocks(a: AiAnalysis) {
   if (a.titleIdeas.isNotEmpty()) SectionList("Title ideas", a.titleIdeas)
   val outline = a.scriptOutline
   if (outline.hook0to3s.isNotBlank() || outline.body.isNotBlank() || outline.payoffLoop.isNotBlank()) {
-    SectionText("Script outline", "Hook(0-3s): ${outline.hook0to3s}\nBody: ${outline.body}\nPayoff/Loop: ${outline.payoffLoop}")
+    SectionText("Script outline", "Hook (0–3s): ${outline.hook0to3s}\nBody: ${outline.body}\nPayoff/Loop: ${outline.payoffLoop}")
   }
   if (a.contentIdea.isNotBlank()) SectionText("Content idea", a.contentIdea)
   if (a.bestPostingTip.isNotBlank()) SectionText("Best posting tip", a.bestPostingTip)
@@ -461,15 +635,15 @@ private fun AnalysisTextBlocks(a: AiAnalysis) {
 @Composable
 private fun SectionText(title: String, body: String) {
   if (body.isBlank()) return
-  Text(title, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = PrimaryViolet)
-  Text(body, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
+  Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+  Text(body, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
 }
 
 @Composable
 private fun SectionList(title: String, items: List<String>) {
   if (items.isEmpty()) return
-  Text(title, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = PrimaryViolet)
-  items.forEachIndexed { i, s -> Text("${i + 1}. $s", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface) }
+  Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+  items.forEachIndexed { i, s -> Text("${i + 1}. $s", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface) }
 }
 
 private fun buildAnalysisText(video: OutlierVideo, a: AiAnalysis): String = buildString {
@@ -495,7 +669,7 @@ private fun buildAnalysisText(video: OutlierVideo, a: AiAnalysis): String = buil
 private fun copyText(context: Context, label: String, text: String) {
   val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
   clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
-  Toast.makeText(context, "✓ Copied $label", Toast.LENGTH_SHORT).show()
+  Toast.makeText(context, "Copied $label", Toast.LENGTH_SHORT).show()
 }
 
 private fun shareText(context: Context, subject: String, text: String) {
@@ -520,7 +694,7 @@ private fun openYouTubeVideo(context: Context, videoId: String) {
       try {
         context.startActivity(Intent(Intent.ACTION_VIEW, webUri))
       } catch (_: Exception) {
-        Toast.makeText(context, "YouTube link open nahi ho paya", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, "Unable to open YouTube link", Toast.LENGTH_SHORT).show()
       }
     }
   }
@@ -535,36 +709,54 @@ private fun openYouTubeChannel(context: Context, channelId: String) {
     try {
       context.startActivity(Intent(Intent.ACTION_VIEW, webUri))
     } catch (_: Exception) {
-      Toast.makeText(context, "Channel open nahi ho paya", Toast.LENGTH_SHORT).show()
+      Toast.makeText(context, "Unable to open channel", Toast.LENGTH_SHORT).show()
     }
   }
 }
 
 @Composable
 private fun VelocityCard(velocity: VelocityState, snapshots: List<ViewSnapshotEntity>) {
-  val color = when (velocity.trend) {
-    VelocityTrend.RISING -> BadgeGreen
-    VelocityTrend.PEAKED -> BadgeYellow
-    VelocityTrend.SLOW -> Color.Gray
+  val radar = MaterialTheme.radarColors
+  val (fg, bg) = when (velocity.trend) {
+    VelocityTrend.RISING -> radar.positive to radar.positiveContainer
+    VelocityTrend.PEAKED -> radar.warning to radar.warningContainer
+    VelocityTrend.SLOW -> radar.neutral to radar.neutralContainer
   }
-  Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-      Text("Real velocity", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-      Text(velocity.label, color = color, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-      Text("Views gained in last 24h: ${OutlierCalculator.formatCompactNumber(velocity.viewsGained24h)}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-      val accelText = when {
-        snapshots.size < 2 -> "Acceleration: data collect ho raha hai"
-        velocity.accelerationPerHour > 20 -> "Acceleration: growth speed up ho rahi hai"
-        velocity.accelerationPerHour < -20 -> "Acceleration: growth slow ho rahi hai"
-        else -> "Acceleration: stable"
+  val cleanLabel = remember(velocity.label) { velocity.label.replace("🔥", "").replace("⚡", "").trim() }
+
+  RadarCard {
+    Column(modifier = Modifier.padding(RadarSpacing.md), verticalArrangement = Arrangement.spacedBy(RadarSpacing.xs)) {
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+      ) {
+        Text("Velocity & Momentum", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold))
+        RadarStatusPill(text = cleanLabel, contentColor = fg, containerColor = bg)
       }
-      Text(accelText, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
       Text(
-        "Latest: ${OutlierCalculator.formatCompactNumber(velocity.latestViews)} views • ${OutlierCalculator.formatCompactNumber(velocity.latestLikes)} likes • ${OutlierCalculator.formatCompactNumber(velocity.latestComments)} comments",
-        fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+        "Views gained (24h): ${OutlierCalculator.formatCompactNumber(velocity.viewsGained24h)}",
+        style = MaterialTheme.typography.bodyMedium.tabular(),
+        color = MaterialTheme.colorScheme.onSurface
+      )
+      val accelText = when {
+        snapshots.size < 2 -> "Acceleration: collecting snapshot baseline"
+        velocity.accelerationPerHour > 20 -> "Acceleration: rising growth rate"
+        velocity.accelerationPerHour < -20 -> "Acceleration: slowing down"
+        else -> "Acceleration: steady pace"
+      }
+      Text(accelText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      Text(
+        "Latest: ${OutlierCalculator.formatCompactNumber(velocity.latestViews)} views · ${OutlierCalculator.formatCompactNumber(velocity.latestLikes)} likes · ${OutlierCalculator.formatCompactNumber(velocity.latestComments)} comments",
+        style = MaterialTheme.typography.labelSmall.tabular(),
+        color = MaterialTheme.colorScheme.onSurfaceVariant
       )
       if (snapshots.isEmpty()) {
-        Text("Snapshots har 6 ghante me collect honge (network + quota available hone par).", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+          "Snapshots are sampled every 6 hours while watchlisted or saved.",
+          style = MaterialTheme.typography.labelSmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
       }
     }
   }
@@ -572,19 +764,79 @@ private fun VelocityCard(velocity: VelocityState, snapshots: List<ViewSnapshotEn
 
 @Composable
 private fun ViewsChartCard(snapshots: List<ViewSnapshotEntity>) {
-  Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-    Column(modifier = Modifier.padding(14.dp)) {
-      Text("Views over time", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-      Spacer(Modifier.height(8.dp))
+  RadarCard {
+    Column(modifier = Modifier.padding(RadarSpacing.md)) {
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+      ) {
+        Text("Views Over Time", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold))
+        if (snapshots.size >= 2) {
+          Text(
+            "${snapshots.size} snapshots",
+            style = MaterialTheme.typography.labelSmall.tabular(),
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+          )
+        }
+      }
+      Spacer(Modifier.height(RadarSpacing.sm))
       if (snapshots.size < 2) {
-        Box(modifier = Modifier.fillMaxWidth().height(180.dp), contentAlignment = Alignment.Center) {
-          Text("Chart ke liye kam se kam 2 snapshots chahiye.\nWatchlist/save karke thodi der baad check karo.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Box(
+          modifier = Modifier
+            .fillMaxWidth()
+            .height(150.dp)
+            .clip(RoundedCornerShape(RadarRadius.sm))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)),
+          contentAlignment = Alignment.Center
+        ) {
+          Text(
+            "At least 2 snapshots are needed to plot growth.\nWatchlist or save this Short to track over time.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+          )
         }
       } else {
-        ViewsLineChart(snapshots = snapshots.sortedBy { it.timestamp }, modifier = Modifier.fillMaxWidth().height(200.dp))
+        val sorted = remember(snapshots) { snapshots.sortedBy { it.timestamp } }
+        val minViews = remember(sorted) { sorted.minOf { it.views } }
+        val maxViews = remember(sorted) { sorted.maxOf { it.views } }
+
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+          Text(
+            "Min ${OutlierCalculator.formatCompactNumber(minViews)}",
+            style = MaterialTheme.typography.labelSmall.tabular(),
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+          )
+          Text(
+            "Peak ${OutlierCalculator.formatCompactNumber(maxViews)}",
+            style = MaterialTheme.typography.labelSmall.tabular().copy(fontWeight = FontWeight.SemiBold),
+            color = MaterialTheme.colorScheme.primary
+          )
+        }
+        Spacer(Modifier.height(4.dp))
+        ViewsLineChart(
+          snapshots = sorted,
+          modifier = Modifier
+            .fillMaxWidth()
+            .height(180.dp)
+        )
         val df = remember { SimpleDateFormat("dd MMM HH:mm", Locale.getDefault()) }
         Spacer(Modifier.height(6.dp))
-        Text("From ${df.format(Date(snapshots.minOf { it.timestamp }))} to ${df.format(Date(snapshots.maxOf { it.timestamp }))} • ${snapshots.size} points", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+          Text(
+            df.format(Date(sorted.first().timestamp)),
+            style = MaterialTheme.typography.labelSmall.tabular(),
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+          )
+          Text(
+            df.format(Date(sorted.last().timestamp)),
+            style = MaterialTheme.typography.labelSmall.tabular(),
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+          )
+        }
       }
     }
   }
@@ -592,31 +844,64 @@ private fun ViewsChartCard(snapshots: List<ViewSnapshotEntity>) {
 
 @Composable
 private fun ViewsLineChart(snapshots: List<ViewSnapshotEntity>, modifier: Modifier = Modifier) {
-  val lineColor = PrimaryViolet
-  val gridColor = Color.Gray.copy(alpha = 0.25f)
-  val pointColor = AccentRed
+  val radar = MaterialTheme.radarColors
+  val lineColor = radar.chartLine
+  val pointColor = radar.chartPoint
+  val areaTop = radar.chartAreaTop
+  val areaBottom = radar.chartAreaBottom
+  val gridColor = radar.borderSubtle.copy(alpha = 0.55f)
+
   Canvas(modifier = modifier) {
     if (snapshots.size < 2) return@Canvas
     val minT = snapshots.minOf { it.timestamp }.toFloat()
     val maxT = snapshots.maxOf { it.timestamp }.toFloat().coerceAtLeast(minT + 1f)
     val minV = snapshots.minOf { it.views }.toFloat()
     val maxV = snapshots.maxOf { it.views }.toFloat().coerceAtLeast(minV + 1f)
-    val leftPad = 12f; val rightPad = 12f; val topPad = 12f; val bottomPad = 12f
+    val leftPad = 10f
+    val rightPad = 10f
+    val topPad = 12f
+    val bottomPad = 12f
     val w = size.width - leftPad - rightPad
     val h = size.height - topPad - bottomPad
+
     fun xFor(t: Long): Float = leftPad + ((t.toFloat() - minT) / (maxT - minT)) * w
     fun yFor(v: Long): Float = topPad + h - ((v.toFloat() - minV) / (maxV - minV)) * h
+
     for (i in 0..3) {
       val y = topPad + (h / 3f) * i
-      drawLine(color = gridColor, start = Offset(leftPad, y), end = Offset(leftPad + w, y), strokeWidth = 1f)
+      drawLine(color = gridColor, start = Offset(leftPad, y), end = Offset(leftPad + w, y), strokeWidth = 1.5f)
     }
-    val path = Path()
+
+    val linePath = Path()
+    val areaPath = Path()
     snapshots.forEachIndexed { index, s ->
-      val x = xFor(s.timestamp); val y = yFor(s.views)
-      if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+      val x = xFor(s.timestamp)
+      val y = yFor(s.views)
+      if (index == 0) {
+        linePath.moveTo(x, y)
+        areaPath.moveTo(x, topPad + h)
+        areaPath.lineTo(x, y)
+      } else {
+        linePath.lineTo(x, y)
+        areaPath.lineTo(x, y)
+      }
     }
-    drawPath(path = path, color = lineColor, style = Stroke(width = 4f))
-    snapshots.forEach { s -> drawCircle(color = pointColor, radius = 5f, center = Offset(xFor(s.timestamp), yFor(s.views))) }
+    areaPath.lineTo(xFor(snapshots.last().timestamp), topPad + h)
+    areaPath.close()
+
+    drawPath(
+      path = areaPath,
+      brush = Brush.verticalGradient(colors = listOf(areaTop, areaBottom), startY = topPad, endY = topPad + h)
+    )
+    drawPath(
+      path = linePath,
+      color = lineColor,
+      style = Stroke(width = 5f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    )
+    snapshots.forEach { s ->
+      val pt = Offset(xFor(s.timestamp), yFor(s.views))
+      drawCircle(color = pointColor, radius = 6f, center = pt)
+    }
   }
 }
 
@@ -627,21 +912,29 @@ private fun WatchedChannelCard(
   onFollow: () -> Unit,
   onUnfollow: () -> Unit
 ) {
-  Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      Text("Watch channel", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+  RadarCard {
+    Column(modifier = Modifier.padding(RadarSpacing.md), verticalArrangement = Arrangement.spacedBy(RadarSpacing.xs)) {
+      Text("Channel Alerts", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold))
       Text(
-        "Is channel ko follow karo: daily check hoga aur koi naya Short channel median ke 10x upar gaya to local notification milega.",
-        fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+        "Follow this channel for daily checks. Receive a local alert whenever a new Short exceeds 10x the channel median.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
       )
       if (isWatched) {
-        FilledTonalButton(onClick = onUnfollow) {
+        FilledTonalButton(onClick = onUnfollow, shape = RoundedCornerShape(RadarRadius.sm)) {
           Icon(Icons.Default.Notifications, contentDescription = null, modifier = Modifier.size(18.dp))
           Spacer(Modifier.width(6.dp))
           Text("Following ${video.channelTitle} (Unfollow)")
         }
       } else {
-        Button(onClick = onFollow) {
+        Button(
+          onClick = onFollow,
+          shape = RoundedCornerShape(RadarRadius.sm),
+          colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary
+          )
+        ) {
           Icon(Icons.Default.NotificationsNone, contentDescription = null, modifier = Modifier.size(18.dp))
           Spacer(Modifier.width(6.dp))
           Text("Follow ${video.channelTitle}")

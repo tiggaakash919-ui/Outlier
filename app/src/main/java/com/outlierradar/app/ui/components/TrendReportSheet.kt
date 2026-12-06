@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,14 +46,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.outlierradar.app.domain.TrendIdea
 import com.outlierradar.app.domain.TrendReport
 import com.outlierradar.app.domain.TrendReportUiState
-import com.outlierradar.app.ui.theme.AccentRed
-import com.outlierradar.app.ui.theme.BadgeGreen
-import com.outlierradar.app.ui.theme.PrimaryViolet
-import com.outlierradar.app.ui.theme.SecondaryCyan
+import com.outlierradar.app.ui.theme.RadarRadius
+import com.outlierradar.app.ui.theme.RadarSpacing
+import com.outlierradar.app.ui.theme.radarColors
+import com.outlierradar.app.ui.theme.tabular
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -64,11 +64,12 @@ fun TrendReportSheet(
 ) {
   val context = LocalContext.current
   val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+  val radar = MaterialTheme.radarColors
 
   fun copyText(label: String, text: String) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
-    Toast.makeText(context, "✓ Copied $label", Toast.LENGTH_SHORT).show()
+    Toast.makeText(context, "Copied $label", Toast.LENGTH_SHORT).show()
   }
 
   fun shareText(subject: String, text: String) {
@@ -89,64 +90,83 @@ fun TrendReportSheet(
       modifier = Modifier
         .fillMaxWidth()
         .verticalScroll(rememberScrollState())
-        .padding(horizontal = 20.dp, vertical = 8.dp)
+        .padding(horizontal = RadarSpacing.lg, vertical = RadarSpacing.xs)
     ) {
       Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = PrimaryViolet)
-        Spacer(modifier = Modifier.width(8.dp))
+        Box(
+          modifier = Modifier
+            .size(36.dp)
+            .clip(RoundedCornerShape(RadarRadius.sm))
+            .background(MaterialTheme.colorScheme.primaryContainer),
+          contentAlignment = Alignment.Center
+        ) {
+          Icon(
+            Icons.Default.AutoAwesome,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(20.dp)
+          )
+        }
+        Spacer(modifier = Modifier.width(RadarSpacing.sm))
         Column {
           Text(
             "Trend Report",
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onSurface
           )
           Text(
-            "$selectedCount selected outliers • common patterns + 5 ideas",
-            fontSize = 12.sp,
-            color = SecondaryCyan
+            "$selectedCount selected outliers · patterns + 5 concepts",
+            style = MaterialTheme.typography.bodySmall.tabular(),
+            color = MaterialTheme.colorScheme.secondary
           )
         }
       }
 
-      Spacer(modifier = Modifier.height(14.dp))
+      Spacer(modifier = Modifier.height(RadarSpacing.md))
 
       when (uiState) {
         is TrendReportUiState.Idle, is TrendReportUiState.Loading -> {
           Column(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
+            modifier = Modifier
+              .fillMaxWidth()
+              .padding(vertical = RadarSpacing.xxl),
             horizontalAlignment = Alignment.CenterHorizontally
           ) {
-            CircularProgressIndicator(color = PrimaryViolet)
-            Spacer(modifier = Modifier.height(12.dp))
+            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+            Spacer(modifier = Modifier.height(RadarSpacing.sm))
             Text(
-              "Gemini selected outliers ka trend report bana raha hai...",
-              fontSize = 14.sp,
-              color = SecondaryCyan
+              "Synthesizing common viral patterns...",
+              style = MaterialTheme.typography.bodyMedium,
+              color = MaterialTheme.colorScheme.onSurfaceVariant
             )
           }
         }
 
         is TrendReportUiState.Error -> {
-          Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = AccentRed.copy(alpha = 0.14f)),
-            modifier = Modifier.fillMaxWidth()
+          RadarCard(
+            containerColor = radar.dangerContainer,
+            borderColor = radar.danger.copy(alpha = 0.35f)
           ) {
             Column(
-              modifier = Modifier.padding(16.dp),
+              modifier = Modifier
+                .fillMaxWidth()
+                .padding(RadarSpacing.md),
               horizontalAlignment = Alignment.CenterHorizontally
             ) {
-              Icon(Icons.Default.ErrorOutline, contentDescription = null, tint = AccentRed)
-              Spacer(modifier = Modifier.height(8.dp))
-              Text("Trend report fail ho gaya", fontWeight = FontWeight.Bold, color = AccentRed)
+              Icon(Icons.Default.ErrorOutline, contentDescription = null, tint = radar.danger)
+              Spacer(modifier = Modifier.height(RadarSpacing.xs))
+              Text("Trend report failed", style = MaterialTheme.typography.titleMedium, color = radar.danger)
               Spacer(modifier = Modifier.height(4.dp))
-              Text(uiState.message, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-              Spacer(modifier = Modifier.height(12.dp))
-              Button(onClick = onRegenerate, colors = ButtonDefaults.buttonColors(containerColor = AccentRed)) {
+              Text(uiState.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+              Spacer(modifier = Modifier.height(RadarSpacing.sm))
+              Button(
+                onClick = onRegenerate,
+                shape = RoundedCornerShape(RadarRadius.sm),
+                colors = ButtonDefaults.buttonColors(containerColor = radar.danger, contentColor = Color.White)
+              ) {
                 Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Try Again", color = Color.White)
+                Text("Try again")
               }
             }
           }
@@ -155,63 +175,67 @@ fun TrendReportSheet(
         is TrendReportUiState.Success -> {
           val report = uiState.report
           if (uiState.isCached) {
-            Box(
-              modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
-                .background(BadgeGreen.copy(alpha = 0.15f))
-                .padding(horizontal = 8.dp, vertical = 4.dp)
-            ) {
-              Text("⚡ Loaded from cache", fontSize = 11.sp, color = BadgeGreen, fontWeight = FontWeight.Medium)
-            }
-            Spacer(modifier = Modifier.height(10.dp))
+            RadarStatusPill(
+              text = "Loaded from cache",
+              contentColor = radar.positive,
+              containerColor = radar.positiveContainer
+            )
+            Spacer(modifier = Modifier.height(RadarSpacing.sm))
           }
 
-          Section("📌 Title Formulas", report.patterns.titleFormulas)
-          Section("🎯 Topics", report.patterns.topics)
-          Section("🎣 Hook Styles", report.patterns.hookStyles)
-          Section("⏱️ Durations", report.patterns.durations)
+          Section("Title Formulas", report.patterns.titleFormulas)
+          Section("Topics", report.patterns.topics)
+          Section("Hook Styles", report.patterns.hookStyles)
+          Section("Durations", report.patterns.durations)
 
-          Spacer(modifier = Modifier.height(8.dp))
-          Text("🚀 5 Ready-to-shoot Ideas", fontWeight = FontWeight.Bold, color = PrimaryViolet, fontSize = 15.sp)
-          Spacer(modifier = Modifier.height(6.dp))
+          Spacer(modifier = Modifier.height(RadarSpacing.xs))
+          Text(
+            "5 Ready-to-shoot Ideas",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.primary
+          )
+          Spacer(modifier = Modifier.height(RadarSpacing.xs))
           report.ideas.forEachIndexed { idx, idea ->
             IdeaCard(idx + 1, idea)
           }
 
           val fullText = buildTrendReportText(report)
-          Spacer(modifier = Modifier.height(14.dp))
-          Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          Spacer(modifier = Modifier.height(RadarSpacing.md))
+          Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RadarSpacing.xs)) {
             OutlinedButton(
               onClick = { copyText("Trend Report", fullText) },
-              shape = RoundedCornerShape(12.dp),
+              shape = RoundedCornerShape(RadarRadius.sm),
               modifier = Modifier.weight(1f)
             ) {
               Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp))
               Spacer(modifier = Modifier.width(4.dp))
-              Text("Copy All", fontSize = 12.sp)
+              Text("Copy all", style = MaterialTheme.typography.labelMedium)
             }
             OutlinedButton(
               onClick = { shareText("Trend Report", fullText) },
-              shape = RoundedCornerShape(12.dp),
+              shape = RoundedCornerShape(RadarRadius.sm),
               modifier = Modifier.weight(1f)
             ) {
               Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(15.dp))
               Spacer(modifier = Modifier.width(4.dp))
-              Text("Share as text", fontSize = 12.sp)
+              Text("Share", style = MaterialTheme.typography.labelMedium)
             }
             Button(
               onClick = onDismiss,
-              shape = RoundedCornerShape(12.dp),
-              colors = ButtonDefaults.buttonColors(containerColor = PrimaryViolet),
+              shape = RoundedCornerShape(RadarRadius.sm),
+              colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
+              ),
               modifier = Modifier.weight(1f)
             ) {
-              Text("Done", color = Color.White, fontSize = 12.sp)
+              Text("Done", style = MaterialTheme.typography.labelMedium)
             }
           }
         }
       }
 
-      Spacer(modifier = Modifier.height(24.dp))
+      Spacer(modifier = Modifier.height(RadarSpacing.xl))
     }
   }
 }
@@ -219,32 +243,61 @@ fun TrendReportSheet(
 @Composable
 private fun Section(title: String, items: List<String>) {
   if (items.isEmpty()) return
-  Text(title, fontWeight = FontWeight.Bold, color = SecondaryCyan, fontSize = 14.sp)
+  val radar = MaterialTheme.radarColors
+  Text(
+    title,
+    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+    color = MaterialTheme.colorScheme.secondary
+  )
   Spacer(modifier = Modifier.height(4.dp))
   items.forEach { item ->
     Card(
-      shape = RoundedCornerShape(10.dp),
-      colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)),
-      modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)
+      shape = RoundedCornerShape(RadarRadius.sm),
+      border = BorderStroke(1.dp, radar.borderSubtle.copy(alpha = 0.6f)),
+      colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)),
+      elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+      modifier = Modifier
+        .fillMaxWidth()
+        .padding(vertical = 3.dp)
     ) {
-      Text(item, modifier = Modifier.padding(10.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
+      Text(
+        item,
+        modifier = Modifier.padding(RadarSpacing.sm),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurface
+      )
     }
   }
-  Spacer(modifier = Modifier.height(8.dp))
+  Spacer(modifier = Modifier.height(RadarSpacing.xs))
 }
 
 @Composable
 private fun IdeaCard(index: Int, idea: TrendIdea) {
+  val radar = MaterialTheme.radarColors
   Card(
-    shape = RoundedCornerShape(12.dp),
-    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f)),
-    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+    shape = RoundedCornerShape(RadarRadius.sm),
+    border = BorderStroke(1.dp, radar.borderSubtle.copy(alpha = 0.7f)),
+    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+    modifier = Modifier
+      .fillMaxWidth()
+      .padding(vertical = 4.dp)
   ) {
-    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-      Text("$index. ${idea.title}", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
-      if (idea.hook.isNotBlank()) Text("Hook: ${idea.hook}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
-      if (idea.concept.isNotBlank()) Text("Concept: ${idea.concept}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
-      if (idea.whyItCanWork.isNotBlank()) Text("Why it can work: ${idea.whyItCanWork}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Column(modifier = Modifier.padding(RadarSpacing.sm), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+      Text(
+        "$index. ${idea.title}",
+        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+        color = MaterialTheme.colorScheme.onSurface
+      )
+      if (idea.hook.isNotBlank()) {
+        Text("Hook: ${idea.hook}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+      }
+      if (idea.concept.isNotBlank()) {
+        Text("Concept: ${idea.concept}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+      }
+      if (idea.whyItCanWork.isNotBlank()) {
+        Text("Why it works: ${idea.whyItCanWork}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      }
     }
   }
 }

@@ -1,5 +1,6 @@
 package com.outlierradar.app.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -20,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.CheckCircle
@@ -35,11 +38,10 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SuggestionChip
-import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -50,7 +52,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -61,20 +62,18 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.outlierradar.app.domain.BadgeTier
 import com.outlierradar.app.domain.DurationParser
 import com.outlierradar.app.domain.OutlierCalculator
 import com.outlierradar.app.domain.OutlierVideo
 import com.outlierradar.app.domain.ShortStatus
-import com.outlierradar.app.ui.theme.AccentRed
-import com.outlierradar.app.ui.theme.BadgeGray
-import com.outlierradar.app.ui.theme.BadgeGreen
-import com.outlierradar.app.ui.theme.BadgeYellow
-import com.outlierradar.app.ui.theme.PrimaryViolet
-import com.outlierradar.app.ui.theme.SecondaryCyan
-import kotlin.math.max
+import com.outlierradar.app.ui.theme.RadarRadius
+import com.outlierradar.app.ui.theme.RadarSpacing
+import com.outlierradar.app.ui.theme.radarColors
+import com.outlierradar.app.ui.theme.tabular
 import java.util.Locale
+import kotlin.math.max
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -82,7 +81,7 @@ fun OutlierCard(
   video: OutlierVideo,
   onOpenClick: (String) -> Unit,
   onSaveToggle: (OutlierVideo) -> Unit,
-  onCopyClick: (String, String) -> Unit, // type, content
+  onCopyClick: (String, String) -> Unit,
   onAiClick: (OutlierVideo) -> Unit,
   onFindSimilar: ((OutlierVideo) -> Unit)? = null,
   onCardClick: ((OutlierVideo) -> Unit)? = null,
@@ -91,8 +90,8 @@ fun OutlierCard(
   modifier: Modifier = Modifier
 ) {
   var showCopyMenu by remember { mutableStateOf(false) }
+  val radar = MaterialTheme.radarColors
 
-  // Lazy verification: trigger when an UNVERIFIED card becomes visible.
   LaunchedEffect(video.videoId, video.shortStatus) {
     if (video.shortStatus == ShortStatus.UNVERIFIED) {
       onVerifyVisible?.invoke(video.videoId)
@@ -101,30 +100,39 @@ fun OutlierCard(
 
   val score = remember(video) { OutlierCalculator.calculateOutlierScore(video) }
   val videoAge = remember(video.publishedAt) { OutlierCalculator.formatVideoAge(video.publishedAt) }
-  val shownVelocity = velocityLabel ?: OutlierCalculator.fallbackVelocityLabel(video)
+  val rawVelocity = velocityLabel ?: OutlierCalculator.fallbackVelocityLabel(video)
+  val cleanVelocity = remember(rawVelocity) {
+    rawVelocity.replace("⚡", "").replace("🔥", "").trim()
+  }
+
+  val (tierColor, tierContainer) = when (OutlierCalculator.getBadgeTier(video.outlierMultiplier)) {
+    BadgeTier.MEGA -> radar.positive to radar.positiveContainer
+    BadgeTier.HIGH -> radar.warning to radar.warningContainer
+    BadgeTier.LOW -> radar.neutral to radar.neutralContainer
+  }
 
   Card(
     modifier = modifier
       .fillMaxWidth()
       .testTag("outlier_card_${video.videoId}")
+      .clip(RoundedCornerShape(RadarRadius.md))
       .clickable { onCardClick?.invoke(video) ?: onOpenClick(video.videoId) },
-    shape = RoundedCornerShape(20.dp),
-    colors = CardDefaults.cardColors(
-      containerColor = MaterialTheme.colorScheme.surface
-    ),
-    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    shape = RoundedCornerShape(RadarRadius.md),
+    border = BorderStroke(1.dp, radar.borderSubtle),
+    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
   ) {
-    Column(modifier = Modifier.padding(14.dp)) {
+    Column(modifier = Modifier.padding(RadarSpacing.md)) {
       Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(RadarSpacing.sm)
       ) {
-        // Thumbnail
+        // Clean vertical Shorts thumbnail (unobstructed center, bottom-end duration)
         Box(
           modifier = Modifier
-            .width(108.dp)
+            .width(96.dp)
             .aspectRatio(9f / 14f)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(RadarRadius.sm))
             .background(MaterialTheme.colorScheme.surfaceVariant)
         ) {
           AsyncImage(
@@ -133,60 +141,70 @@ fun OutlierCard(
             contentScale = ContentScale.Crop,
             modifier = Modifier.matchParentSize()
           )
+
+          if (video.shortStatus == ShortStatus.CONFIRMED_SHORT) {
+            Box(
+              modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(6.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .background(Color.Black.copy(alpha = 0.72f))
+                .padding(horizontal = 5.dp, vertical = 2.dp)
+            ) {
+              Text(
+                text = "SHORT",
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White
+              )
+            }
+          }
+
           Box(
             modifier = Modifier
               .align(Alignment.BottomEnd)
-              .padding(4.dp)
+              .padding(6.dp)
               .clip(RoundedCornerShape(6.dp))
-              .background(Color.Black.copy(alpha = 0.75f))
-              .padding(horizontal = 4.dp, vertical = 2.dp)
+              .background(Color.Black.copy(alpha = 0.78f))
+              .padding(horizontal = 6.dp, vertical = 2.dp)
           ) {
             Text(
               text = DurationParser.formatSeconds(video.durationSeconds),
-              color = Color.White,
-              fontSize = 10.sp,
-              fontWeight = FontWeight.Bold
-            )
-          }
-          Box(
-            modifier = Modifier
-              .align(Alignment.Center)
-              .size(32.dp)
-              .clip(RoundedCornerShape(16.dp))
-              .background(Color.Black.copy(alpha = 0.45f)),
-            contentAlignment = Alignment.Center
-          ) {
-            Icon(
-              imageVector = Icons.Default.PlayArrow,
-              contentDescription = "Open details",
-              tint = Color.White,
-              modifier = Modifier.size(20.dp)
+              style = MaterialTheme.typography.labelSmall.tabular().copy(fontWeight = FontWeight.SemiBold),
+              color = Color.White
             )
           }
         }
 
         Column(modifier = Modifier.weight(1f)) {
-          // Multiplier badge + OutlierScore ring
+          // Top signal bar: Multiplier + Velocity + Score Ring
           Row(
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.SpaceBetween
           ) {
-            val badgeColor = OutlierCalculator.getBadgeColor(video.outlierMultiplier)
-            Box(
-              modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
-                .background(badgeColor.copy(alpha = 0.18f))
-                .padding(horizontal = 8.dp, vertical = 4.dp)
+            Row(
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(6.dp),
+              modifier = Modifier.weight(1f)
             ) {
-              Text(
-                text = "${OutlierCalculator.formatMultiplier(video.outlierMultiplier)}x 🔥",
-                color = badgeColor,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold
+              RadarStatusPill(
+                text = "${OutlierCalculator.formatMultiplier(video.outlierMultiplier)}x",
+                contentColor = tierColor,
+                containerColor = tierContainer
               )
+              if (cleanVelocity.isNotBlank()) {
+                RadarStatusPill(
+                  text = cleanVelocity,
+                  contentColor = MaterialTheme.colorScheme.secondary,
+                  containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f),
+                  icon = Icons.Default.Bolt
+                )
+              }
             }
+            Spacer(modifier = Modifier.width(6.dp))
             OutlierScoreRing(
               score = score,
+              sizeDp = 40,
               modifier = Modifier.testTag("outlier_score_${video.videoId}")
             )
           }
@@ -197,202 +215,163 @@ fun OutlierCard(
             text = video.title,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.titleMedium.copy(
-              fontWeight = FontWeight.SemiBold,
-              fontSize = 14.sp,
-              lineHeight = 18.sp
-            ),
+            style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface
           )
 
-          Spacer(modifier = Modifier.height(6.dp))
+          Spacer(modifier = Modifier.height(4.dp))
 
           Text(
-            text = "${video.channelTitle} • ${OutlierCalculator.formatSubscribers(video.subscriberCount, video.hiddenSubscriberCount)}",
-            fontSize = 12.sp,
+            text = "${video.channelTitle} · ${OutlierCalculator.formatSubscribers(video.subscriberCount, video.hiddenSubscriberCount)}",
+            style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
           )
 
-          Spacer(modifier = Modifier.height(4.dp))
-
-          Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-              text = "${OutlierCalculator.formatCompactNumber(video.views)} views",
-              fontSize = 13.sp,
-              fontWeight = FontWeight.Bold,
-              color = MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(modifier = Modifier.width(4.dp))
-            Text(
-              text = "· median ${OutlierCalculator.formatCompactNumber(video.channelMedianViews)}",
-              fontSize = 12.sp,
-              color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(modifier = Modifier.width(4.dp))
-            Text(
-              text = "· ${String.format(Locale.US, "%.0f", video.viewsPerHour)} v/h",
-              fontSize = 11.sp,
-              color = SecondaryCyan
-            )
-          }
-
-          Spacer(modifier = Modifier.height(4.dp))
+          Spacer(modifier = Modifier.height(6.dp))
 
           Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
           ) {
             Text(
-              text = videoAge,
-              fontSize = 11.sp,
-              color = SecondaryCyan,
-              fontWeight = FontWeight.Medium
+              text = "${OutlierCalculator.formatCompactNumber(video.views)} views",
+              style = MaterialTheme.typography.labelLarge.tabular(),
+              color = MaterialTheme.colorScheme.onSurface
             )
-            Box(
-              modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
-                .background(PrimaryViolet.copy(alpha = 0.14f))
-                .padding(horizontal = 6.dp, vertical = 2.dp)
-            ) {
-              Text(
-                text = shownVelocity,
-                fontSize = 10.sp,
-                color = PrimaryViolet,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-              )
-            }
+            Text(
+              text = "· ${OutlierCalculator.formatCompactNumber(video.channelMedianViews)} med",
+              style = MaterialTheme.typography.bodySmall.tabular(),
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis
+            )
           }
+
+          Spacer(modifier = Modifier.height(2.dp))
+
+          Text(
+            text = "$videoAge · ${String.format(Locale.US, "%.0f", video.viewsPerHour)} v/h",
+            style = MaterialTheme.typography.labelSmall.tabular(),
+            color = MaterialTheme.colorScheme.secondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+          )
         }
       }
 
-      Spacer(modifier = Modifier.height(10.dp))
+      Spacer(modifier = Modifier.height(RadarSpacing.sm))
 
-      // Mini bar: viral views vs channel median
       ViewsVsMedianBar(
         views = video.views,
         median = video.channelMedianViews,
         modifier = Modifier.fillMaxWidth()
       )
 
-      Spacer(modifier = Modifier.height(10.dp))
+      Spacer(modifier = Modifier.height(RadarSpacing.sm))
 
+      // Lightweight, aligned metadata pills (no bulky SuggestionChip walls)
       FlowRow(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
       ) {
         when (video.shortStatus) {
           ShortStatus.CONFIRMED_SHORT -> {
-            SuggestionChip(
-              onClick = {},
-              label = { Text("✓ Short", fontSize = 11.sp, color = BadgeGreen) },
-              icon = {
-                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = BadgeGreen, modifier = Modifier.size(14.dp))
-              },
-              colors = SuggestionChipDefaults.suggestionChipColors(containerColor = BadgeGreen.copy(alpha = 0.12f)),
-              border = null
+            RadarStatusPill(
+              text = "Verified Short",
+              contentColor = radar.positive,
+              containerColor = radar.positiveContainer,
+              icon = Icons.Default.CheckCircle
             )
           }
           ShortStatus.NOT_A_SHORT -> {
-            SuggestionChip(
-              onClick = {},
-              label = { Text("Not a Short", fontSize = 11.sp, color = AccentRed) },
-              icon = {
-                Icon(Icons.Default.Warning, contentDescription = null, tint = AccentRed, modifier = Modifier.size(14.dp))
-              },
-              colors = SuggestionChipDefaults.suggestionChipColors(containerColor = AccentRed.copy(alpha = 0.12f)),
-              border = null
+            RadarStatusPill(
+              text = "Not a Short",
+              contentColor = radar.danger,
+              containerColor = radar.dangerContainer,
+              icon = Icons.Default.Warning
             )
           }
           ShortStatus.UNVERIFIED -> {
-            SuggestionChip(
-              onClick = {},
-              label = { Text("Unverified", fontSize = 11.sp, color = BadgeGray) },
-              icon = {
-                Icon(Icons.Default.HelpOutline, contentDescription = null, tint = BadgeGray, modifier = Modifier.size(14.dp))
-              },
-              colors = SuggestionChipDefaults.suggestionChipColors(containerColor = BadgeGray.copy(alpha = 0.12f)),
-              border = null
+            RadarStatusPill(
+              text = "Unverified",
+              contentColor = radar.neutral,
+              containerColor = radar.neutralContainer,
+              icon = Icons.Default.HelpOutline
             )
           }
         }
 
+        if (video.viewsPerSub > 0) {
+          RadarStatusPill(
+            text = String.format(Locale.US, "%.1fx subs", video.viewsPerSub),
+            contentColor = MaterialTheme.colorScheme.secondary,
+            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
+          )
+        }
+
         if (video.rpmEstimate > 0) {
-          SuggestionChip(
-            onClick = {},
-            label = { Text(String.format(Locale.US, "$%.1f RPM", video.rpmEstimate), fontSize = 11.sp, color = BadgeYellow) },
-            colors = SuggestionChipDefaults.suggestionChipColors(containerColor = BadgeYellow.copy(alpha = 0.12f)),
-            border = null
+          RadarStatusPill(
+            text = String.format(Locale.US, "$%.1f RPM", video.rpmEstimate),
+            contentColor = radar.warning,
+            containerColor = radar.warningContainer
           )
         }
 
         if (video.facelessPotential) {
-          SuggestionChip(
-            onClick = {},
-            label = { Text("🎭 Faceless-friendly", fontSize = 11.sp, color = SecondaryCyan) },
-            colors = SuggestionChipDefaults.suggestionChipColors(containerColor = SecondaryCyan.copy(alpha = 0.12f)),
-            border = null
-          )
-        }
-
-        if (video.viewsPerSub > 0) {
-          SuggestionChip(
-            onClick = {},
-            label = { Text(String.format(Locale.US, "%.1fx subs", video.viewsPerSub), fontSize = 11.sp, color = SecondaryCyan) },
-            colors = SuggestionChipDefaults.suggestionChipColors(containerColor = SecondaryCyan.copy(alpha = 0.12f)),
-            border = null
+          RadarStatusPill(
+            text = "Faceless",
+            contentColor = MaterialTheme.colorScheme.primary,
+            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
           )
         }
 
         if (video.isOneHitWonder) {
-          SuggestionChip(
-            onClick = {},
-            label = { Text("🎯 One-off spike", fontSize = 11.sp, color = PrimaryViolet) },
-            colors = SuggestionChipDefaults.suggestionChipColors(containerColor = PrimaryViolet.copy(alpha = 0.12f)),
-            border = null
+          RadarStatusPill(
+            text = "One-off spike",
+            contentColor = MaterialTheme.colorScheme.primary,
+            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
           )
         }
 
         if (video.matchedKeyword.isNotBlank()) {
-          SuggestionChip(
-            onClick = {},
-            label = {
-              Text("🔑 ${video.matchedKeyword}", fontSize = 11.sp, color = SecondaryCyan, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            },
-            colors = SuggestionChipDefaults.suggestionChipColors(containerColor = SecondaryCyan.copy(alpha = 0.12f)),
-            border = null
+          RadarStatusPill(
+            text = video.matchedKeyword,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
           )
         }
 
         if (video.isPossibleReupload) {
-          SuggestionChip(
-            onClick = {},
-            label = { Text("♻️ Possible re-upload", fontSize = 11.sp, color = BadgeYellow) },
-            colors = SuggestionChipDefaults.suggestionChipColors(containerColor = BadgeYellow.copy(alpha = 0.14f)),
-            border = null,
+          RadarStatusPill(
+            text = "Possible re-upload",
+            contentColor = radar.warning,
+            containerColor = radar.warningContainer,
             modifier = Modifier.testTag("reupload_flag_${video.videoId}")
           )
         }
 
         if (video.likes > 0) {
           val engRate = OutlierCalculator.calculateEngagementRate(video.views, video.likes)
-          Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
-            Icon(Icons.Default.ThumbUp, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(12.dp))
-            Spacer(modifier = Modifier.width(4.dp))
-            Text(
-              text = if (engRate != null) "${OutlierCalculator.formatCompactNumber(video.likes)} ($engRate)" else OutlierCalculator.formatCompactNumber(video.likes),
-              fontSize = 11.sp,
-              color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+          val likesText = if (engRate != null) {
+            "${OutlierCalculator.formatCompactNumber(video.likes)} ($engRate)"
+          } else {
+            OutlierCalculator.formatCompactNumber(video.likes)
           }
+          RadarStatusPill(
+            text = likesText,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            icon = Icons.Default.ThumbUp
+          )
         }
       }
 
-      Spacer(modifier = Modifier.height(8.dp))
+      Spacer(modifier = Modifier.height(RadarSpacing.sm))
+      HorizontalDivider(color = radar.borderSubtle.copy(alpha = 0.6f))
+      Spacer(modifier = Modifier.height(RadarSpacing.xs))
 
       Row(
         modifier = Modifier.fillMaxWidth(),
@@ -401,27 +380,28 @@ fun OutlierCard(
       ) {
         FilledTonalButton(
           onClick = { onOpenClick(video.videoId) },
-          shape = RoundedCornerShape(12.dp),
+          shape = RoundedCornerShape(RadarRadius.sm),
+          contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
           modifier = Modifier.testTag("open_short_${video.videoId}")
         ) {
           Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
-          Spacer(modifier = Modifier.width(4.dp))
-          Text("Open", fontSize = 13.sp)
+          Spacer(modifier = Modifier.width(6.dp))
+          Text("Watch", style = MaterialTheme.typography.labelLarge)
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(RadarSpacing.xxs)) {
           FilledTonalIconButton(
             onClick = { onSaveToggle(video) },
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(RadarRadius.sm),
             colors = IconButtonDefaults.filledTonalIconButtonColors(
-              containerColor = if (video.isSaved) AccentRed.copy(alpha = 0.2f) else MaterialTheme.colorScheme.surfaceVariant
+              containerColor = if (video.isSaved) radar.dangerContainer else MaterialTheme.colorScheme.surfaceVariant
             ),
-            modifier = Modifier.testTag("save_short_${video.videoId}")
+            modifier = Modifier.size(42.dp).testTag("save_short_${video.videoId}")
           ) {
             Icon(
               imageVector = if (video.isSaved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
               contentDescription = "Save outlier",
-              tint = if (video.isSaved) AccentRed else MaterialTheme.colorScheme.onSurfaceVariant,
+              tint = if (video.isSaved) radar.danger else MaterialTheme.colorScheme.onSurfaceVariant,
               modifier = Modifier.size(18.dp)
             )
           }
@@ -429,10 +409,18 @@ fun OutlierCard(
           Box {
             FilledTonalIconButton(
               onClick = { showCopyMenu = true },
-              shape = RoundedCornerShape(12.dp),
-              modifier = Modifier.testTag("copy_button_${video.videoId}")
+              shape = RoundedCornerShape(RadarRadius.sm),
+              colors = IconButtonDefaults.filledTonalIconButtonColors(
+                containerColor = MaterialTheme.colorScheme.surfaceVariant
+              ),
+              modifier = Modifier.size(42.dp).testTag("copy_button_${video.videoId}")
             ) {
-              Icon(Icons.Default.ContentCopy, contentDescription = "Copy details", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+              Icon(
+                imageVector = Icons.Default.ContentCopy,
+                contentDescription = "Copy details",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp)
+              )
             }
             DropdownMenu(expanded = showCopyMenu, onDismissRequest = { showCopyMenu = false }) {
               DropdownMenuItem(text = { Text("Copy Title") }, onClick = { showCopyMenu = false; onCopyClick("Title", video.title) })
@@ -446,21 +434,35 @@ fun OutlierCard(
           if (onFindSimilar != null) {
             FilledTonalIconButton(
               onClick = { onFindSimilar.invoke(video) },
-              shape = RoundedCornerShape(12.dp),
-              colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = SecondaryCyan.copy(alpha = 0.16f)),
-              modifier = Modifier.testTag("find_similar_${video.videoId}")
+              shape = RoundedCornerShape(RadarRadius.sm),
+              colors = IconButtonDefaults.filledTonalIconButtonColors(
+                containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
+              ),
+              modifier = Modifier.size(42.dp).testTag("find_similar_${video.videoId}")
             ) {
-              Icon(Icons.Default.Search, contentDescription = "Find similar Shorts", tint = SecondaryCyan, modifier = Modifier.size(18.dp))
+              Icon(
+                imageVector = Icons.Default.Search,
+                contentDescription = "Find similar Shorts",
+                tint = MaterialTheme.colorScheme.secondary,
+                modifier = Modifier.size(18.dp)
+              )
             }
           }
 
           FilledTonalIconButton(
             onClick = { onAiClick(video) },
-            shape = RoundedCornerShape(12.dp),
-            colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = PrimaryViolet.copy(alpha = 0.2f)),
-            modifier = Modifier.testTag("ai_breakdown_${video.videoId}")
+            shape = RoundedCornerShape(RadarRadius.sm),
+            colors = IconButtonDefaults.filledTonalIconButtonColors(
+              containerColor = MaterialTheme.colorScheme.primaryContainer
+            ),
+            modifier = Modifier.size(42.dp).testTag("ai_breakdown_${video.videoId}")
           ) {
-            Icon(Icons.Default.AutoAwesome, contentDescription = "AI Analysis", tint = PrimaryViolet, modifier = Modifier.size(18.dp))
+            Icon(
+              imageVector = Icons.Default.AutoAwesome,
+              contentDescription = "AI Analysis",
+              tint = MaterialTheme.colorScheme.primary,
+              modifier = Modifier.size(18.dp)
+            )
           }
         }
       }
@@ -475,10 +477,11 @@ fun OutlierScoreRing(
   sizeDp: Int = 44
 ) {
   val clamped = score.coerceIn(0, 100)
+  val radar = MaterialTheme.radarColors
   val color = when {
-    clamped >= 75 -> BadgeGreen
-    clamped >= 45 -> BadgeYellow
-    else -> AccentRed
+    clamped >= 75 -> radar.positive
+    clamped >= 45 -> radar.warning
+    else -> radar.danger
   }
   val track = MaterialTheme.colorScheme.surfaceVariant
   Box(
@@ -486,7 +489,7 @@ fun OutlierScoreRing(
     contentAlignment = Alignment.Center
   ) {
     Canvas(modifier = Modifier.matchParentSize()) {
-      val stroke = 5.dp.toPx()
+      val stroke = 4.dp.toPx()
       val diameter = minOf(size.width, size.height) - stroke
       val topLeft = Offset((size.width - diameter) / 2f, (size.height - diameter) / 2f)
       val arcSize = Size(diameter, diameter)
@@ -509,15 +512,11 @@ fun OutlierScoreRing(
         style = Stroke(width = stroke, cap = StrokeCap.Round)
       )
     }
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-      Text(
-        text = clamped.toString(),
-        fontSize = 11.sp,
-        fontWeight = FontWeight.Bold,
-        color = color,
-        lineHeight = 11.sp
-      )
-    }
+    Text(
+      text = clamped.toString(),
+      style = MaterialTheme.typography.labelSmall.tabular().copy(fontWeight = FontWeight.Bold),
+      color = color
+    )
   }
 }
 
@@ -527,6 +526,7 @@ fun ViewsVsMedianBar(
   median: Long,
   modifier: Modifier = Modifier
 ) {
+  val radar = MaterialTheme.radarColors
   val safeMedian = max(1L, median)
   val maxVal = max(views.toFloat(), safeMedian.toFloat() * 1.2f).coerceAtLeast(1f)
   val viewsRatio = (views.toFloat() / maxVal).coerceIn(0f, 1f)
@@ -538,29 +538,32 @@ fun ViewsVsMedianBar(
       modifier = Modifier.fillMaxWidth(),
       horizontalArrangement = Arrangement.SpaceBetween
     ) {
-      Text("Viral vs median", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
       Text(
-        "${OutlierCalculator.formatCompactNumber(views)} / ${OutlierCalculator.formatCompactNumber(safeMedian)}",
-        fontSize = 10.sp,
+        text = "Views vs channel median",
+        style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
+      )
+      Text(
+        text = "${OutlierCalculator.formatCompactNumber(views)} / ${OutlierCalculator.formatCompactNumber(safeMedian)}",
+        style = MaterialTheme.typography.labelSmall.tabular().copy(fontWeight = FontWeight.SemiBold),
+        color = MaterialTheme.colorScheme.onSurface
       )
     }
     Spacer(modifier = Modifier.height(4.dp))
     Box(
       modifier = Modifier
         .fillMaxWidth()
-        .height(10.dp)
-        .clip(RoundedCornerShape(6.dp))
+        .height(7.dp)
+        .clip(RoundedCornerShape(4.dp))
         .background(barTrack)
     ) {
       Box(
         modifier = Modifier
           .fillMaxHeight()
           .fillMaxWidth(viewsRatio)
-          .clip(RoundedCornerShape(6.dp))
-          .background(BadgeGreen.copy(alpha = 0.85f))
+          .clip(RoundedCornerShape(4.dp))
+          .background(radar.positive)
       )
-      // Median marker line
       Box(
         modifier = Modifier
           .fillMaxHeight()
@@ -571,7 +574,7 @@ fun ViewsVsMedianBar(
             .align(Alignment.CenterEnd)
             .width(2.dp)
             .fillMaxHeight()
-            .background(BadgeYellow)
+            .background(radar.warning)
         )
       }
     }

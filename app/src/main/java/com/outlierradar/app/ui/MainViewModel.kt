@@ -396,7 +396,7 @@ class MainViewModel(
       } else null
     DiscoveryMode.SIMILAR_TO_OUTLIER ->
       if (filters.similarSeedVideoId.isBlank() && filters.similarSeedTitle.isBlank()) {
-        "Similar search ke liye kisi result card par 🔍 dabao."
+        "Similar search ke liye kisi result card par Find similar action dabao."
       } else null
   }
 
@@ -583,7 +583,7 @@ class MainViewModel(
       if (selected?.videoId == video.videoId) {
         _selectedDetailVideo.value = selected.copy(isSaved = isNowSaved)
       }
-      _userMessages.emit(if (isNowSaved) "✓ Video bookmarked in Saved" else "Removed from Saved")
+      _userMessages.emit(if (isNowSaved) "Video bookmarked in Saved" else "Removed from Saved")
     }
   }
 
@@ -591,7 +591,7 @@ class MainViewModel(
     viewModelScope.launch {
       val nowWatchlisted = savedRepository.toggleWatchlist(video)
       _userMessages.emit(
-        if (nowWatchlisted) "✓ Watchlist me add ho gaya (velocity tracking on)"
+        if (nowWatchlisted) "Watchlist me add ho gaya (velocity tracking on)"
         else "Watchlist se hata diya gaya"
       )
     }
@@ -614,7 +614,7 @@ class MainViewModel(
         baselineMedian = baselineMedian
       )
       velocityRepository.ensureVelocityWorkScheduled()
-      _userMessages.emit("✓ Channel watchlist me add ho gaya")
+      _userMessages.emit("Channel watchlist me add ho gaya")
     }
   }
 

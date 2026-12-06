@@ -15,8 +15,10 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,12 +34,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.BookmarkBorder
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -45,7 +47,6 @@ import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LightMode
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material.icons.filled.Share
@@ -56,10 +57,11 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Divider
 import androidx.compose.material3.ElevatedFilterChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -67,7 +69,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -83,15 +84,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import coil.compose.AsyncImage
 import com.outlierradar.app.data.repository.SavedRepository
@@ -108,12 +106,17 @@ import com.outlierradar.app.domain.SortOption
 import com.outlierradar.app.domain.TrendReportUiState
 import com.outlierradar.app.ui.components.DebugCard
 import com.outlierradar.app.ui.components.OutlierCard
+import com.outlierradar.app.ui.components.RadarBanner
+import com.outlierradar.app.ui.components.RadarBannerTone
+import com.outlierradar.app.ui.components.RadarCard
+import com.outlierradar.app.ui.components.RadarEmptyState
+import com.outlierradar.app.ui.components.RadarScreenHeader
+import com.outlierradar.app.ui.components.RadarStatusPill
 import com.outlierradar.app.ui.components.TrendReportSheet
-import com.outlierradar.app.ui.theme.AccentRed
-import com.outlierradar.app.ui.theme.BadgeYellow
 import com.outlierradar.app.ui.theme.LocalAppStrings
-import com.outlierradar.app.ui.theme.PrimaryViolet
-import com.outlierradar.app.ui.theme.SecondaryCyan
+import com.outlierradar.app.ui.theme.RadarRadius
+import com.outlierradar.app.ui.theme.RadarSpacing
+import com.outlierradar.app.ui.theme.radarColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -156,6 +159,7 @@ fun ResultsScreen(
 ) {
   val context = LocalContext.current
   val appStrings = LocalAppStrings.current
+  val radar = MaterialTheme.radarColors
   val snackbarHostState = remember { SnackbarHostState() }
   val coroutineScope = rememberCoroutineScope()
   val trimmedKeyword = remember(keyword) { OutlierCalculator.trimKeyword(keyword) }
@@ -200,7 +204,7 @@ fun ResultsScreen(
               out.flush()
             }
           }
-          Toast.makeText(context, "✓ Results CSV exported", Toast.LENGTH_SHORT).show()
+          Toast.makeText(context, "Results CSV exported", Toast.LENGTH_SHORT).show()
         } catch (e: Exception) {
           Toast.makeText(context, "CSV export failed: ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
         }
@@ -210,7 +214,7 @@ fun ResultsScreen(
 
   fun shareResultsCsv() {
     if (displayList.isEmpty()) {
-      Toast.makeText(context, "Export ke liye results chahiye", Toast.LENGTH_SHORT).show()
+      Toast.makeText(context, "No results to share", Toast.LENGTH_SHORT).show()
       return
     }
     coroutineScope.launch {
@@ -241,7 +245,7 @@ fun ResultsScreen(
   fun copyToClipboard(label: String, content: String) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     clipboard.setPrimaryClip(ClipData.newPlainText(label, content))
-    coroutineScope.launch { snackbarHostState.showSnackbar("✓ $label copied to clipboard") }
+    coroutineScope.launch { snackbarHostState.showSnackbar("$label copied to clipboard") }
   }
 
   fun openShort(videoId: String) {
@@ -249,7 +253,7 @@ fun ResultsScreen(
     try {
       context.startActivity(intent)
     } catch (_: Exception) {
-      Toast.makeText(context, "Link open nahi ho paya", Toast.LENGTH_SHORT).show()
+      Toast.makeText(context, "Unable to open link", Toast.LENGTH_SHORT).show()
     }
   }
 
@@ -257,45 +261,46 @@ fun ResultsScreen(
     isRefreshing = isLoading,
     onRefresh = {
       if (!isLoading && (debugStats.searchReturned > 0 || outliers.isNotEmpty() || nextPageToken != null || trimmedKeyword.isNotBlank())) {
-        onRefresh() // forceRefresh=true via caller
+        onRefresh()
       }
     },
-    modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+    modifier = modifier
+      .fillMaxSize()
+      .background(MaterialTheme.colorScheme.background)
   ) {
     LazyColumn(
       modifier = Modifier
         .fillMaxSize()
-        .padding(horizontal = 16.dp),
-      verticalArrangement = Arrangement.spacedBy(14.dp)
+        .padding(horizontal = RadarSpacing.md),
+      verticalArrangement = Arrangement.spacedBy(RadarSpacing.sm)
     ) {
       item {
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(RadarSpacing.xs))
 
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.SpaceBetween,
-          verticalAlignment = Alignment.CenterVertically
-        ) {
-          Text(
-            text = appStrings.formatResultsHeader(context, displayList.size, trimmedKeyword),
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.weight(1f).testTag("results_header_title")
-          )
-          Row(verticalAlignment = Alignment.CenterVertically) {
+        RadarScreenHeader(
+          title = appStrings.formatResultsHeader(context, displayList.size, trimmedKeyword),
+          titleModifier = Modifier.testTag("results_header_title"),
+          trailing = {
             if (displayList.isNotEmpty()) {
               IconButton(
                 onClick = { createResultsCsvLauncher.launch("outlier_radar_results.csv") },
                 modifier = Modifier.testTag("export_results_csv_button")
               ) {
-                Icon(Icons.Default.FileDownload, contentDescription = "Export CSV", tint = PrimaryViolet)
+                Icon(
+                  Icons.Default.FileDownload,
+                  contentDescription = "Export CSV",
+                  tint = MaterialTheme.colorScheme.primary
+                )
               }
               IconButton(
                 onClick = { shareResultsCsv() },
                 modifier = Modifier.testTag("share_results_csv_button")
               ) {
-                Icon(Icons.Default.Share, contentDescription = "Share CSV", tint = SecondaryCyan)
+                Icon(
+                  Icons.Default.Share,
+                  contentDescription = "Share CSV",
+                  tint = MaterialTheme.colorScheme.secondary
+                )
               }
             }
             IconButton(onClick = {
@@ -308,102 +313,103 @@ fun ResultsScreen(
               )
             }
           }
-        }
+        )
 
         if (mode != DiscoveryMode.KEYWORD) {
-          Spacer(modifier = Modifier.height(6.dp))
-          Card(
-            shape = RoundedCornerShape(12.dp),
-            colors = CardDefaults.cardColors(containerColor = PrimaryViolet.copy(alpha = 0.12f)),
-            modifier = Modifier.fillMaxWidth().testTag("results_mode_banner")
-          ) {
-            val bannerText = when (mode) {
-              DiscoveryMode.MULTI_KEYWORD -> "🔀 Multi-keyword merge — duplicate videos hata diye gaye hain."
-              DiscoveryMode.AUTO_EXPAND -> "✨ Gemini micro-niches se merged search."
-              DiscoveryMode.CHANNEL_SCAN -> "📺 Channel scan — har Short us channel ke median se compare hua hai."
-              DiscoveryMode.SIMILAR_TO_OUTLIER -> "🔍 Similar to: ${similarSeedTitle.ifBlank { "chuna gaya Short" }}"
-              DiscoveryMode.KEYWORD -> ""
-            }
-            Text(
-              text = bannerText,
-              fontSize = 11.sp,
-              color = MaterialTheme.colorScheme.onSurface,
-              modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-            )
+          Spacer(modifier = Modifier.height(RadarSpacing.xs))
+          val bannerText = when (mode) {
+            DiscoveryMode.MULTI_KEYWORD -> "Multi-keyword search · duplicate videos removed"
+            DiscoveryMode.AUTO_EXPAND -> "Expanded search across related micro-niches"
+            DiscoveryMode.CHANNEL_SCAN -> "Channel scan · Shorts compared against channel median"
+            DiscoveryMode.SIMILAR_TO_OUTLIER -> "Similar to: ${similarSeedTitle.ifBlank { "selected Short" }}"
+            DiscoveryMode.KEYWORD -> ""
           }
+          RadarBanner(
+            message = bannerText,
+            tone = RadarBannerTone.INFO,
+            icon = Icons.Default.Info,
+            modifier = Modifier.testTag("results_mode_banner")
+          )
         }
 
         if (displayList.isNotEmpty() || outliers.isNotEmpty()) {
-          Spacer(modifier = Modifier.height(8.dp))
-          Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.FilterList, contentDescription = null, tint = PrimaryViolet, modifier = Modifier.size(16.dp))
-            Spacer(modifier = Modifier.width(6.dp))
-            Text("Sort:", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-          }
-          Spacer(modifier = Modifier.height(6.dp))
-          FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+          Spacer(modifier = Modifier.height(RadarSpacing.sm))
+
+          // Compact horizontal sort strip so first result card stays visible above the fold
+          Row(
+            modifier = Modifier
+              .fillMaxWidth()
+              .horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(RadarSpacing.xs)
+          ) {
+            Icon(
+              Icons.Default.FilterList,
+              contentDescription = "Sort options",
+              tint = MaterialTheme.colorScheme.primary,
+              modifier = Modifier.size(16.dp)
+            )
             SortOption.entries.forEach { option ->
-              FilterChip(selected = selectedSort == option, onClick = { selectedSort = option }, label = { Text(option.label, fontSize = 11.sp) })
+              FilterChip(
+                selected = selectedSort == option,
+                onClick = { selectedSort = option },
+                label = { Text(option.label, style = MaterialTheme.typography.labelMedium) },
+                colors = FilterChipDefaults.filterChipColors(
+                  selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                  selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+              )
             }
           }
-          Spacer(modifier = Modifier.height(6.dp))
+
           Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
           ) {
-            Text(appStrings.showNonShorts, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+              text = appStrings.showNonShorts,
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             Switch(
               checked = showNonShorts,
               onCheckedChange = { showNonShorts = it },
-              colors = SwitchDefaults.colors(checkedThumbColor = PrimaryViolet, checkedTrackColor = PrimaryViolet.copy(alpha = 0.5f)),
               modifier = Modifier.testTag("toggle_show_non_shorts")
             )
           }
+
           AnimatedVisibility(visible = showDisclaimer) {
-            Card(
-              shape = RoundedCornerShape(12.dp),
-              colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)),
-              modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)
-            ) {
-              Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.Top) {
-                Icon(Icons.Default.Info, contentDescription = null, tint = SecondaryCyan, modifier = Modifier.size(18.dp).padding(top = 2.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                  text = appStrings.resultsDisclaimer,
-                  fontSize = 12.sp,
-                  color = MaterialTheme.colorScheme.onSurfaceVariant,
-                  lineHeight = 16.sp,
-                  modifier = Modifier.weight(1f)
-                )
-                IconButton(onClick = { showDisclaimer = false }, modifier = Modifier.size(20.dp)) {
-                  Icon(Icons.Default.Close, contentDescription = "Dismiss", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
-                }
-              }
-            }
+            RadarBanner(
+              message = appStrings.resultsDisclaimer,
+              tone = RadarBannerTone.INFO,
+              icon = Icons.Default.Info,
+              onDismiss = { showDisclaimer = false }
+            )
           }
         }
       }
 
       if (isLoading) {
         item {
-          Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            modifier = Modifier.fillMaxWidth()
-          ) {
+          RadarCard {
             Row(
-              modifier = Modifier.padding(16.dp).fillMaxWidth(),
+              modifier = Modifier
+                .fillMaxWidth()
+                .padding(RadarSpacing.md),
               verticalAlignment = Alignment.CenterVertically,
               horizontalArrangement = Arrangement.Center
             ) {
-              CircularProgressIndicator(color = PrimaryViolet, modifier = Modifier.size(24.dp), strokeWidth = 2.5.dp)
-              Spacer(modifier = Modifier.width(12.dp))
+              CircularProgressIndicator(
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp),
+                strokeWidth = 2.5.dp
+              )
+              Spacer(modifier = Modifier.width(RadarSpacing.sm))
               Text(
-                text = progressMessage ?: "Outliers dhoonde ja rahe hain...",
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-                color = SecondaryCyan
+                text = progressMessage ?: "Scanning Shorts for outliers...",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
               )
             }
           }
@@ -418,107 +424,95 @@ fun ResultsScreen(
           debugStats.channelsMedianTooHigh == 0 &&
           debugStats.channelsWithTooFewShorts > 0
         ) {
-          "Chhote channels mile par unpar <5 Shorts the (${debugStats.channelsWithTooFewShorts} channels skipped)"
+          "Found small channels, but they had fewer than 5 Shorts (${debugStats.channelsWithTooFewShorts} channels skipped)."
         } else {
           detectedStage.message
         }
         item {
-          Card(
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            modifier = Modifier.fillMaxWidth()
-          ) {
-            Column(modifier = Modifier.padding(16.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-              Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                Icon(Icons.Default.SearchOff, contentDescription = null, tint = AccentRed, modifier = Modifier.size(28.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                  text = detailMessage,
-                  fontSize = 15.sp,
-                  fontWeight = FontWeight.Bold,
-                  color = MaterialTheme.colorScheme.onSurface,
-                  textAlign = TextAlign.Center,
-                  modifier = Modifier.testTag("empty_state_stage_message")
-                )
-              }
-              Spacer(modifier = Modifier.height(6.dp))
-              Text(appStrings.resultsEmptySubtitle, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-              Spacer(modifier = Modifier.height(12.dp))
-              Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (mode != DiscoveryMode.CHANNEL_SCAN) {
-                  Button(
-                    onClick = { onApplyEmptyStageFix(detectedStage) },
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = AccentRed),
-                    modifier = Modifier.weight(1f).testTag("empty_stage_fix_button")
-                  ) {
-                    Icon(Icons.Default.AutoFixHigh, contentDescription = null, modifier = Modifier.size(15.dp), tint = Color.White)
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(detectedStage.fixButtonLabel, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1)
-                  }
-                }
-                OutlinedButton(
-                  onClick = onLoosenFilters,
-                  shape = RoundedCornerShape(14.dp),
-                  modifier = Modifier.weight(1f).testTag("loosen_filters_button")
-                ) {
-                  Text(appStrings.loosenFiltersBtn, fontSize = 12.sp, color = PrimaryViolet, maxLines = 1)
-                }
-              }
-            }
-          }
+          RadarEmptyState(
+            icon = Icons.Default.SearchOff,
+            iconTint = radar.danger,
+            title = detailMessage,
+            titleModifier = Modifier.testTag("empty_state_stage_message"),
+            subtitle = appStrings.resultsEmptySubtitle,
+            primaryActionLabel = if (mode != DiscoveryMode.CHANNEL_SCAN) detectedStage.fixButtonLabel else null,
+            onPrimaryAction = if (mode != DiscoveryMode.CHANNEL_SCAN) {
+              { onApplyEmptyStageFix(detectedStage) }
+            } else null,
+            primaryActionModifier = Modifier.testTag("empty_stage_fix_button"),
+            secondaryActionLabel = appStrings.loosenFiltersBtn,
+            onSecondaryAction = onLoosenFilters,
+            secondaryActionModifier = Modifier.testTag("loosen_filters_button")
+          )
         }
       }
 
       if (displayList.isNotEmpty() && !isLoading) {
         item {
-          Card(
-            shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            modifier = Modifier.fillMaxWidth()
-          ) {
-            Column(modifier = Modifier.padding(12.dp)) {
+          RadarCard {
+            Column(modifier = Modifier.padding(RadarSpacing.sm), verticalArrangement = Arrangement.spacedBy(RadarSpacing.xs)) {
               Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
               ) {
                 Column(modifier = Modifier.weight(1f)) {
-                  Text("Trend Report (Gemini)", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                   Text(
-                    if (trendSelectionMode) "Select 5-20 outliers • selected: ${selectedTrendIds.size}"
-                    else "5-20 outliers select karke common patterns + 5 ideas pao",
-                    fontSize = 12.sp,
+                    "Trend Report",
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface
+                  )
+                  Text(
+                    if (trendSelectionMode) "Select 5–20 outliers · ${selectedTrendIds.size} selected"
+                    else "Select 5–20 outliers to extract common patterns + 5 concepts",
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                   )
                 }
+                Spacer(modifier = Modifier.width(RadarSpacing.xs))
                 if (!trendSelectionMode) {
-                  OutlinedButton(onClick = { trendSelectionMode = true; selectedTrendIds = emptySet() }) {
+                  OutlinedButton(
+                    onClick = { trendSelectionMode = true; selectedTrendIds = emptySet() },
+                    shape = RoundedCornerShape(RadarRadius.sm)
+                  ) {
                     Icon(Icons.Default.AutoFixHigh, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Select")
+                    Text("Select", style = MaterialTheme.typography.labelMedium)
                   }
                 } else {
-                  OutlinedButton(onClick = { trendSelectionMode = false; selectedTrendIds = emptySet() }) { Text("Cancel") }
+                  OutlinedButton(
+                    onClick = { trendSelectionMode = false; selectedTrendIds = emptySet() },
+                    shape = RoundedCornerShape(RadarRadius.sm)
+                  ) {
+                    Text("Cancel", style = MaterialTheme.typography.labelMedium)
+                  }
                 }
               }
               if (trendSelectionMode) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(RadarSpacing.xs)) {
                   Button(
                     onClick = {
                       val selected = displayList.filter { selectedTrendIds.contains(it.videoId) }
                       if (selected.size in 5..20) onGenerateTrendReport(selected)
-                      else coroutineScope.launch { snackbarHostState.showSnackbar("Trend report ke liye 5 se 20 outliers select karo") }
+                      else coroutineScope.launch { snackbarHostState.showSnackbar("Select between 5 and 20 outliers") }
                     },
                     enabled = selectedTrendIds.size in 5..20 && trendReportUiState !is TrendReportUiState.Loading,
-                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryViolet)
+                    shape = RoundedCornerShape(RadarRadius.sm),
+                    colors = ButtonDefaults.buttonColors(
+                      containerColor = MaterialTheme.colorScheme.primary,
+                      contentColor = MaterialTheme.colorScheme.onPrimary
+                    )
                   ) {
                     Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Generate Trend Report", color = Color.White)
+                    Text("Generate Report")
                   }
-                  OutlinedButton(onClick = { selectedTrendIds = displayList.take(20).map { it.videoId }.toSet() }) { Text("Pick 20") }
+                  OutlinedButton(
+                    onClick = { selectedTrendIds = displayList.take(20).map { it.videoId }.toSet() },
+                    shape = RoundedCornerShape(RadarRadius.sm)
+                  ) {
+                    Text("Select top 20")
+                  }
                 }
               }
             }
@@ -537,7 +531,7 @@ fun ResultsScreen(
                 selectedTrendIds = if (isSelected) selectedTrendIds - video.videoId
                 else if (selectedTrendIds.size < 20) selectedTrendIds + video.videoId else selectedTrendIds
                 if (!isSelected && selectedTrendIds.size >= 20) {
-                  coroutineScope.launch { snackbarHostState.showSnackbar("Max 20 outliers select kar sakte ho") }
+                  coroutineScope.launch { snackbarHostState.showSnackbar("Maximum 20 outliers allowed") }
                 }
               },
             verticalAlignment = Alignment.Top
@@ -561,7 +555,9 @@ fun ResultsScreen(
               onCardClick = { },
               velocityLabel = velocityLabel,
               onVerifyVisible = onVerifyShort,
-              modifier = Modifier.weight(1f).animateItem()
+              modifier = Modifier
+                .weight(1f)
+                .animateItem()
             )
           }
         } else {
@@ -617,81 +613,126 @@ fun ResultsScreen(
       if (!isLoading && displayList.isNotEmpty()) {
         item {
           Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier
+              .fillMaxWidth()
+              .padding(vertical = RadarSpacing.xs),
+            horizontalArrangement = Arrangement.spacedBy(RadarSpacing.xs)
           ) {
             if (!nextPageToken.isNullOrBlank()) {
               Button(
                 onClick = onLoadMore,
                 enabled = quotaStatus.hasUsableKey,
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = PrimaryViolet),
-                modifier = Modifier.weight(1f).testTag("load_more_button")
+                shape = RoundedCornerShape(RadarRadius.sm),
+                colors = ButtonDefaults.buttonColors(
+                  containerColor = MaterialTheme.colorScheme.primary,
+                  contentColor = MaterialTheme.colorScheme.onPrimary
+                ),
+                modifier = Modifier
+                  .weight(1f)
+                  .testTag("load_more_button")
               ) {
                 Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text(if (quotaStatus.hasUsableKey) "Load more" else "Quota khatam", fontSize = 14.sp, color = Color.White)
+                Text(if (quotaStatus.hasUsableKey) "Load more" else "Quota spent")
               }
             }
             OutlinedButton(
               onClick = { showTryMoreDialog = true },
-              shape = RoundedCornerShape(14.dp),
-              modifier = Modifier.weight(1f).testTag("try_more_button")
-            ) { Text("Try more 🎯", fontSize = 14.sp, color = SecondaryCyan) }
+              shape = RoundedCornerShape(RadarRadius.sm),
+              modifier = Modifier
+                .weight(1f)
+                .testTag("try_more_button")
+            ) {
+              Text("Try more")
+            }
           }
         }
       }
 
       if (!isLoading && trimmedKeyword.isNotBlank()) {
         item {
-          Card(shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-              Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+          RadarCard {
+            Column(
+              modifier = Modifier.padding(RadarSpacing.md),
+              verticalArrangement = Arrangement.spacedBy(RadarSpacing.xs)
+            ) {
+              Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth()
+              ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                  Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = PrimaryViolet)
-                  Spacer(Modifier.width(8.dp))
-                  Text("Content Gaps", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                  Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                  Spacer(Modifier.width(RadarSpacing.xs))
+                  Text("Content Gaps", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold))
                 }
                 if (contentGapsUiState is ContentGapsUiState.Idle) {
-                  OutlinedButton(onClick = { onGenerateContentGaps(trimmedKeyword) }) { Text("Detect gaps", fontSize = 12.sp) }
+                  OutlinedButton(
+                    onClick = { onGenerateContentGaps(trimmedKeyword) },
+                    shape = RoundedCornerShape(RadarRadius.sm)
+                  ) {
+                    Text("Detect gaps", style = MaterialTheme.typography.labelMedium)
+                  }
                 } else {
-                  IconButton(onClick = { onGenerateContentGaps(trimmedKeyword) }) { Icon(Icons.Default.Refresh, contentDescription = "Regenerate", tint = SecondaryCyan) }
+                  IconButton(onClick = { onGenerateContentGaps(trimmedKeyword) }) {
+                    Icon(Icons.Default.Refresh, contentDescription = "Regenerate", tint = MaterialTheme.colorScheme.secondary)
+                  }
                 }
               }
               when (contentGapsUiState) {
-                is ContentGapsUiState.Idle -> Text("Underserved topics in \"$trimmedKeyword\" niche.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                is ContentGapsUiState.Loading -> Row(verticalAlignment = Alignment.CenterVertically) {
-                  CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = PrimaryViolet)
-                  Spacer(Modifier.width(8.dp)); Text("Gaps detect ho rahe hain...", fontSize = 12.sp, color = SecondaryCyan)
+                is ContentGapsUiState.Idle -> {
+                  Text(
+                    "Identify underserved angles in the \"$trimmedKeyword\" niche.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                  )
                 }
-                is ContentGapsUiState.Error -> Text((contentGapsUiState as ContentGapsUiState.Error).message, fontSize = 12.sp, color = AccentRed)
+                is ContentGapsUiState.Loading -> Row(verticalAlignment = Alignment.CenterVertically) {
+                  CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.primary)
+                  Spacer(Modifier.width(RadarSpacing.xs))
+                  Text("Detecting gaps...", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                is ContentGapsUiState.Error -> {
+                  Text(contentGapsUiState.message, style = MaterialTheme.typography.bodySmall, color = radar.danger)
+                }
                 is ContentGapsUiState.Success -> {
-                  val r = (contentGapsUiState as ContentGapsUiState.Success).report
-                  if (r.summary.isNotBlank()) Text(r.summary, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                  val r = contentGapsUiState.report
+                  if (r.summary.isNotBlank()) {
+                    Text(r.summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                  }
                   r.gaps.forEach { g ->
                     Column(modifier = Modifier.padding(top = 6.dp)) {
-                      Text("• ${g.topic} (${g.estimatedDemand})", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                      if (g.whyGap.isNotBlank()) Text(g.whyGap, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                      if (g.suggestedIdea.isNotBlank()) Text("Idea: ${g.suggestedIdea}", fontSize = 11.sp, color = SecondaryCyan)
+                      Text("• ${g.topic} (${g.estimatedDemand})", style = MaterialTheme.typography.labelLarge)
+                      if (g.whyGap.isNotBlank()) {
+                        Text(g.whyGap, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                      }
+                      if (g.suggestedIdea.isNotBlank()) {
+                        Text("Idea: ${g.suggestedIdea}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                      }
                     }
                   }
                 }
               }
             }
           }
-          Spacer(modifier = Modifier.height(8.dp))
         }
       }
 
       if (!isLoading && (debugStats.searchReturned > 0 || debugStats.pages > 0 || displayList.isEmpty())) {
         item {
           DebugCard(debugStats = debugStats, defaultExpanded = displayList.isEmpty() || debugStats.finalOutliers == 0)
-          Spacer(modifier = Modifier.height(20.dp))
         }
       }
+
+      item { Spacer(modifier = Modifier.height(RadarSpacing.lg)) }
     }
 
-    SnackbarHost(hostState = snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp))
+    SnackbarHost(
+      hostState = snackbarHostState,
+      modifier = Modifier
+        .align(Alignment.BottomCenter)
+        .padding(bottom = RadarSpacing.md)
+    )
 
     if (trendReportUiState !is TrendReportUiState.Idle) {
       val selectedVideosForReport = displayList.filter { selectedTrendIds.contains(it.videoId) }
@@ -707,24 +748,36 @@ fun ResultsScreen(
       val currentYear = Year.now().value
       AlertDialog(
         onDismissRequest = { showTryMoreDialog = false },
-        title = { Text("Try More Angles", fontWeight = FontWeight.Bold) },
+        title = { Text("Try More Angles", style = MaterialTheme.typography.titleLarge) },
         text = {
           Column {
-            Text("Estimated cost: ~1-2 search calls + ~4-10 units. Channel cache will be reused to save quota.", fontSize = 13.sp, color = BadgeYellow)
-            Spacer(modifier = Modifier.height(14.dp))
-            Text("Keyword Variants:", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+            Text(
+              "Estimated cost: ~1–2 search calls + ~4–10 units. Channel cache is reused to preserve quota.",
+              style = MaterialTheme.typography.bodySmall,
+              color = radar.warning
+            )
+            Spacer(modifier = Modifier.height(RadarSpacing.sm))
+            Text("Keyword Variants", style = MaterialTheme.typography.labelLarge)
             Spacer(modifier = Modifier.height(6.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
               listOf("$trimmedKeyword shorts", "$trimmedKeyword viral", "$trimmedKeyword $currentYear").forEach { variant ->
-                ElevatedFilterChip(selected = false, onClick = { showTryMoreDialog = false; onTryMore(variant) }, label = { Text(variant, fontSize = 11.sp) })
+                ElevatedFilterChip(
+                  selected = false,
+                  onClick = { showTryMoreDialog = false; onTryMore(variant) },
+                  label = { Text(variant, style = MaterialTheme.typography.labelSmall) }
+                )
               }
             }
-            Spacer(modifier = Modifier.height(14.dp))
-            Text("Time Slices:", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+            Spacer(modifier = Modifier.height(RadarSpacing.sm))
+            Text("Time Slices", style = MaterialTheme.typography.labelLarge)
             Spacer(modifier = Modifier.height(6.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
               listOf("Last 7d" to "7d", "8–30d ago" to "30d", "31–90d ago" to "90d", "91–180d ago" to "6mo").forEach { (label, slice) ->
-                ElevatedFilterChip(selected = false, onClick = { showTryMoreDialog = false; onTryMore(slice) }, label = { Text(label, fontSize = 11.sp) })
+                ElevatedFilterChip(
+                  selected = false,
+                  onClick = { showTryMoreDialog = false; onTryMore(slice) },
+                  label = { Text(label, style = MaterialTheme.typography.labelSmall) }
+                )
               }
             }
           }
@@ -745,63 +798,101 @@ private fun NearMissesSection(
   onAiNearMiss: (NearMissVideo) -> Unit
 ) {
   var isExpanded by remember(defaultExpanded) { mutableStateOf(defaultExpanded) }
-  Card(
-    shape = RoundedCornerShape(18.dp),
-    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-    modifier = Modifier.fillMaxWidth().testTag("near_misses_card")
+  val radar = MaterialTheme.radarColors
+
+  RadarCard(
+    modifier = Modifier.testTag("near_misses_card")
   ) {
-    Column(modifier = Modifier.padding(14.dp)) {
+    Column(modifier = Modifier.padding(RadarSpacing.md)) {
       Row(
-        modifier = Modifier.fillMaxWidth().clickable { isExpanded = !isExpanded }.testTag("near_misses_header"),
+        modifier = Modifier
+          .fillMaxWidth()
+          .clickable { isExpanded = !isExpanded }
+          .testTag("near_misses_header"),
         verticalAlignment = Alignment.CenterVertically
       ) {
-        Text("Near misses (filters se bahar) (${nearMisses.size})", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+        Text(
+          "Near misses (just outside filters) · ${nearMisses.size}",
+          style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+          color = MaterialTheme.colorScheme.onSurface
+        )
         Spacer(modifier = Modifier.weight(1f))
-        Icon(if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = if (isExpanded) "Collapse" else "Expand", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(
+          if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+          contentDescription = if (isExpanded) "Collapse" else "Expand",
+          tint = MaterialTheme.colorScheme.onSurfaceVariant
+        )
       }
       AnimatedVisibility(visible = isExpanded) {
-        Column(modifier = Modifier.fillMaxWidth().padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-          Divider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+        Column(
+          modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = RadarSpacing.sm),
+          verticalArrangement = Arrangement.spacedBy(RadarSpacing.xs)
+        ) {
+          HorizontalDivider(color = radar.borderSubtle)
           nearMisses.forEach { item ->
             Row(
               modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                .clip(RoundedCornerShape(RadarRadius.sm))
+                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
                 .clickable { onOpenShort(item.videoId) }
-                .padding(10.dp)
+                .padding(RadarSpacing.sm)
                 .testTag("near_miss_item_${item.videoId}"),
               verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(10.dp)
+              horizontalArrangement = Arrangement.spacedBy(RadarSpacing.sm)
             ) {
               if (item.thumbnailUrl.isNotBlank()) {
                 AsyncImage(
-                  model = item.thumbnailUrl, contentDescription = null, contentScale = ContentScale.Crop,
-                  modifier = Modifier.width(56.dp).height(82.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
+                  model = item.thumbnailUrl,
+                  contentDescription = null,
+                  contentScale = ContentScale.Crop,
+                  modifier = Modifier
+                    .width(52.dp)
+                    .height(78.dp)
+                    .clip(RoundedCornerShape(RadarRadius.xs))
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
                 )
               }
               Column(modifier = Modifier.weight(1f)) {
-                Text(item.title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(
+                  item.title,
+                  style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                  color = MaterialTheme.colorScheme.onSurface,
+                  maxLines = 2,
+                  overflow = TextOverflow.Ellipsis
+                )
                 Spacer(modifier = Modifier.height(4.dp))
-                Text("${item.channelTitle} · ${OutlierCalculator.formatCompactNumber(item.views)} views · ${OutlierCalculator.formatSubscribers(item.subscriberCount, item.hiddenSubscriberCount)} subs", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                  "${item.channelTitle} · ${OutlierCalculator.formatCompactNumber(item.views)} views · ${OutlierCalculator.formatSubscribers(item.subscriberCount, item.hiddenSubscriberCount)} subs",
+                  style = MaterialTheme.typography.bodySmall,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis
+                )
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                  Box(modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(AccentRed.copy(alpha = 0.18f)).padding(horizontal = 8.dp, vertical = 3.dp)) {
-                    Text(item.reasonChip, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = AccentRed)
-                  }
+                  RadarStatusPill(
+                    text = item.reasonChip,
+                    contentColor = radar.danger,
+                    containerColor = radar.dangerContainer
+                  )
                   if (item.multiplier != null && item.multiplier > 0.0) {
-                    Box(modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(BadgeYellow.copy(alpha = 0.16f)).padding(horizontal = 6.dp, vertical = 3.dp)) {
-                      Text("${OutlierCalculator.formatMultiplier(item.multiplier)}x", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = BadgeYellow)
-                    }
+                    RadarStatusPill(
+                      text = "${OutlierCalculator.formatMultiplier(item.multiplier)}x",
+                      contentColor = radar.warning,
+                      containerColor = radar.warningContainer
+                    )
                   }
                 }
               }
-              Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                IconButton(onClick = { onAiNearMiss(item) }, modifier = Modifier.size(34.dp)) {
-                  Icon(Icons.Default.AutoAwesome, contentDescription = "AI Breakdown", tint = PrimaryViolet, modifier = Modifier.size(18.dp))
+              Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                IconButton(onClick = { onAiNearMiss(item) }, modifier = Modifier.size(40.dp)) {
+                  Icon(Icons.Default.AutoAwesome, contentDescription = "AI Breakdown", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                 }
-                IconButton(onClick = { onSaveNearMiss(item) }, modifier = Modifier.size(34.dp)) {
-                  Icon(Icons.Default.BookmarkBorder, contentDescription = "Save Near Miss", tint = SecondaryCyan, modifier = Modifier.size(18.dp))
+                IconButton(onClick = { onSaveNearMiss(item) }, modifier = Modifier.size(40.dp)) {
+                  Icon(Icons.Default.BookmarkBorder, contentDescription = "Save Near Miss", tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(18.dp))
                 }
               }
             }
@@ -814,26 +905,45 @@ private fun NearMissesSection(
 
 @Composable
 private fun ShimmerOutlierCardPlaceholder() {
+  val radar = MaterialTheme.radarColors
   val transition = rememberInfiniteTransition(label = "shimmer")
   val translateAnim by transition.animateFloat(
-    initialValue = 0f, targetValue = 1000f,
+    initialValue = 0f,
+    targetValue = 1000f,
     animationSpec = infiniteRepeatable(animation = tween(durationMillis = 1100, easing = LinearEasing), repeatMode = RepeatMode.Restart),
     label = "shimmer_translate"
   )
   val shimmerBrush = Brush.linearGradient(
     colors = listOf(
       MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-      MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f),
+      MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
       MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
     ),
     start = Offset(translateAnim - 300f, translateAnim - 300f),
     end = Offset(translateAnim, translateAnim)
   )
-  Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), modifier = Modifier.fillMaxWidth()) {
-    Row(modifier = Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-      Box(modifier = Modifier.width(105.dp).height(155.dp).clip(RoundedCornerShape(14.dp)).background(shimmerBrush))
+  Card(
+    shape = RoundedCornerShape(RadarRadius.md),
+    border = BorderStroke(1.dp, radar.borderSubtle),
+    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+    modifier = Modifier.fillMaxWidth()
+  ) {
+    Row(
+      modifier = Modifier
+        .fillMaxWidth()
+        .padding(RadarSpacing.md),
+      horizontalArrangement = Arrangement.spacedBy(RadarSpacing.sm)
+    ) {
+      Box(
+        modifier = Modifier
+          .width(96.dp)
+          .height(148.dp)
+          .clip(RoundedCornerShape(RadarRadius.sm))
+          .background(shimmerBrush)
+      )
       Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Box(modifier = Modifier.width(80.dp).height(22.dp).clip(RoundedCornerShape(8.dp)).background(shimmerBrush))
+        Box(modifier = Modifier.width(84.dp).height(22.dp).clip(RoundedCornerShape(RadarRadius.xs)).background(shimmerBrush))
         Box(modifier = Modifier.fillMaxWidth().height(18.dp).clip(RoundedCornerShape(6.dp)).background(shimmerBrush))
         Box(modifier = Modifier.fillMaxWidth(0.75f).height(18.dp).clip(RoundedCornerShape(6.dp)).background(shimmerBrush))
         Box(modifier = Modifier.fillMaxWidth(0.55f).height(14.dp).clip(RoundedCornerShape(6.dp)).background(shimmerBrush))

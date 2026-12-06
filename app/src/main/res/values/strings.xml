@@ -20,7 +20,7 @@
     <string name="preset_strategies_en">Preset Strategies</string>
     <string name="advanced_filters_hi">Advanced Filters</string>
     <string name="advanced_filters_en">Advanced Filters</string>
-    <string name="find_outliers_btn">Find Outliers 🔥</string>
+    <string name="find_outliers_btn">Find Outliers</string>
     <string name="recent_searches_hi">Recent Searches</string>
     <string name="recent_searches_en">Recent Searches</string>
 
@@ -38,7 +38,7 @@
     <string name="show_non_shorts_hi">Show non-Shorts</string>
     <string name="show_non_shorts_en">Show non-Shorts</string>
     <string name="load_more_btn">Load more</string>
-    <string name="try_more_btn">Try more 🎯</string>
+    <string name="try_more_btn">Try more</string>
 
     <!-- Saved (Hinglish default + English) -->
     <string name="saved_title_hi">Saved Outliers</string>
@@ -47,8 +47,8 @@
     <string name="saved_search_hint_en">Search within saved items...</string>
     <string name="saved_empty_title_hi">Abhi tak koi outlier save nahi kiya</string>
     <string name="saved_empty_title_en">No outliers saved yet</string>
-    <string name="saved_empty_sub_hi">Results me kisi bhi card pe 💾 dabake yaha save kar sakte hain. Swipe left karke hata sakte hain.</string>
-    <string name="saved_empty_sub_en">Tap 💾 on any outlier card in Results to save it here. Swipe left to remove.</string>
+    <string name="saved_empty_sub_hi">Results me kisi bhi card pe Bookmark dabake yaha save kar sakte hain. Swipe left karke hata sakte hain.</string>
+    <string name="saved_empty_sub_en">Tap Bookmark on any outlier card in Results to save it here. Swipe left to remove.</string>
 
     <!-- Settings (Hinglish default + English) -->
     <string name="settings_title_hi">Settings</string>

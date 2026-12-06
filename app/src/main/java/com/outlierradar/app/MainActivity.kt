@@ -12,6 +12,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -19,8 +20,13 @@ import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.TrendingUp
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.TrendingUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -39,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -59,7 +66,7 @@ import com.outlierradar.app.ui.saved.SavedScreen
 import com.outlierradar.app.ui.settings.SettingsScreen
 import com.outlierradar.app.ui.theme.LocalAppStrings
 import com.outlierradar.app.ui.theme.OutlierRadarTheme
-import com.outlierradar.app.ui.theme.PrimaryViolet
+import com.outlierradar.app.ui.theme.radarColors
 import com.outlierradar.app.ui.theme.rememberAppStrings
 import com.google.firebase.FirebaseApp
 import com.google.firebase.appcheck.FirebaseAppCheck
@@ -290,57 +297,78 @@ fun MainAppContent(
 
   Scaffold(
     bottomBar = {
-      NavigationBar(
-        containerColor = MaterialTheme.colorScheme.surface,
-        modifier = Modifier.testTag("bottom_nav_bar")
-      ) {
-        NavigationBarItem(
-          icon = { Icon(Icons.Default.Home, contentDescription = "Home") },
-          label = { Text("Home", fontSize = 11.sp) },
-          selected = currentRoute == ROUTE_HOME,
-          onClick = { viewModel.navigateTo(Screen.HOME) },
-          colors = NavigationBarItemDefaults.colors(
-            selectedIconColor = PrimaryViolet,
-            indicatorColor = PrimaryViolet.copy(alpha = 0.2f)
-          ),
-          modifier = Modifier.testTag("nav_home")
+      if (currentRoute != ROUTE_DETAIL) {
+        val navColors = NavigationBarItemDefaults.colors(
+          selectedIconColor = MaterialTheme.colorScheme.primary,
+          selectedTextColor = MaterialTheme.colorScheme.primary,
+          unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+          unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+          indicatorColor = MaterialTheme.colorScheme.primaryContainer
         )
+        Column {
+          HorizontalDivider(color = MaterialTheme.radarColors.borderSubtle.copy(alpha = 0.7f))
+          NavigationBar(
+            containerColor = MaterialTheme.colorScheme.surface,
+            tonalElevation = 0.dp,
+            modifier = Modifier.testTag("bottom_nav_bar")
+          ) {
+            NavigationBarItem(
+              icon = {
+                Icon(
+                  if (currentRoute == ROUTE_HOME) Icons.Filled.Home else Icons.Outlined.Home,
+                  contentDescription = "Home"
+                )
+              },
+              label = { Text("Home", style = MaterialTheme.typography.labelSmall) },
+              selected = currentRoute == ROUTE_HOME,
+              onClick = { viewModel.navigateTo(Screen.HOME) },
+              colors = navColors,
+              modifier = Modifier.testTag("nav_home")
+            )
 
-        NavigationBarItem(
-          icon = { Icon(Icons.Default.TrendingUp, contentDescription = "Results") },
-          label = { Text("Results", fontSize = 11.sp) },
-          selected = currentRoute == ROUTE_RESULTS,
-          onClick = { viewModel.navigateTo(Screen.RESULTS) },
-          colors = NavigationBarItemDefaults.colors(
-            selectedIconColor = PrimaryViolet,
-            indicatorColor = PrimaryViolet.copy(alpha = 0.2f)
-          ),
-          modifier = Modifier.testTag("nav_results")
-        )
+            NavigationBarItem(
+              icon = {
+                Icon(
+                  if (currentRoute == ROUTE_RESULTS) Icons.Filled.TrendingUp else Icons.Outlined.TrendingUp,
+                  contentDescription = "Results"
+                )
+              },
+              label = { Text("Results", style = MaterialTheme.typography.labelSmall) },
+              selected = currentRoute == ROUTE_RESULTS,
+              onClick = { viewModel.navigateTo(Screen.RESULTS) },
+              colors = navColors,
+              modifier = Modifier.testTag("nav_results")
+            )
 
-        NavigationBarItem(
-          icon = { Icon(Icons.Default.Bookmark, contentDescription = "Saved") },
-          label = { Text("Saved", fontSize = 11.sp) },
-          selected = currentRoute == ROUTE_SAVED,
-          onClick = { viewModel.navigateTo(Screen.SAVED) },
-          colors = NavigationBarItemDefaults.colors(
-            selectedIconColor = PrimaryViolet,
-            indicatorColor = PrimaryViolet.copy(alpha = 0.2f)
-          ),
-          modifier = Modifier.testTag("nav_saved")
-        )
+            NavigationBarItem(
+              icon = {
+                Icon(
+                  if (currentRoute == ROUTE_SAVED) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
+                  contentDescription = "Saved"
+                )
+              },
+              label = { Text("Saved", style = MaterialTheme.typography.labelSmall) },
+              selected = currentRoute == ROUTE_SAVED,
+              onClick = { viewModel.navigateTo(Screen.SAVED) },
+              colors = navColors,
+              modifier = Modifier.testTag("nav_saved")
+            )
 
-        NavigationBarItem(
-          icon = { Icon(Icons.Default.Settings, contentDescription = "Settings") },
-          label = { Text("Settings", fontSize = 11.sp) },
-          selected = currentRoute == ROUTE_SETTINGS,
-          onClick = { viewModel.navigateTo(Screen.SETTINGS) },
-          colors = NavigationBarItemDefaults.colors(
-            selectedIconColor = PrimaryViolet,
-            indicatorColor = PrimaryViolet.copy(alpha = 0.2f)
-          ),
-          modifier = Modifier.testTag("nav_settings")
-        )
+            NavigationBarItem(
+              icon = {
+                Icon(
+                  if (currentRoute == ROUTE_SETTINGS) Icons.Filled.Settings else Icons.Outlined.Settings,
+                  contentDescription = "Settings"
+                )
+              },
+              label = { Text("Settings", style = MaterialTheme.typography.labelSmall) },
+              selected = currentRoute == ROUTE_SETTINGS,
+              onClick = { viewModel.navigateTo(Screen.SETTINGS) },
+              colors = navColors,
+              modifier = Modifier.testTag("nav_settings")
+            )
+          }
+        }
       }
     }
   ) { innerPadding ->
@@ -519,17 +547,18 @@ private fun CostConfirmationDialog(
 ) {
   AlertDialog(
     onDismissRequest = { onDecision(false) },
-    title = { Text("Zyada API units lag sakte hain") },
+    title = { Text("Confirm API Unit Usage", style = MaterialTheme.typography.titleLarge) },
     text = {
       Text(
-        "Is search me ~${estimate.estimatedUnits} units lag sakte hain " +
-          "(${estimate.uncachedChannels} naye channels). " +
-          "Bache hue main units: ${estimate.remainingUnits}.\n\nAage badhein?"
+        "This search may use ~${estimate.estimatedUnits} units " +
+          "(${estimate.uncachedChannels} uncached channels). " +
+          "Remaining main units: ${estimate.remainingUnits}.\n\nContinue?",
+        style = MaterialTheme.typography.bodyMedium
       )
     },
     confirmButton = {
       Button(onClick = { onDecision(true) }, modifier = Modifier.testTag("cost_confirm_button")) {
-        Text("Haan, continue")
+        Text("Continue")
       }
     },
     dismissButton = {
@@ -537,7 +566,7 @@ private fun CostConfirmationDialog(
         onClick = { onDecision(false) },
         modifier = Modifier.testTag("cost_cancel_button")
       ) {
-        Text("Nahi, cached results")
+        Text("Use cached only")
       }
     },
     modifier = Modifier.testTag("cost_confirm_dialog")

@@ -1,6 +1,7 @@
 package com.outlierradar.app.ui.home
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Warning
@@ -42,9 +44,11 @@ import androidx.compose.material3.ElevatedFilterChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RangeSlider
@@ -60,12 +64,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.outlierradar.app.domain.DiscoveryHelpers
 import com.outlierradar.app.domain.DiscoveryMode
 import com.outlierradar.app.domain.FilterOptions
@@ -75,10 +78,17 @@ import com.outlierradar.app.domain.Presets
 import com.outlierradar.app.domain.QuotaStatus
 import com.outlierradar.app.domain.SearchHistoryEntry
 import com.outlierradar.app.ui.components.QuotaBadge
-import com.outlierradar.app.ui.theme.AccentRed
+import com.outlierradar.app.ui.components.RadarBanner
+import com.outlierradar.app.ui.components.RadarBannerTone
+import com.outlierradar.app.ui.components.RadarCard
+import com.outlierradar.app.ui.components.RadarMetricTile
+import com.outlierradar.app.ui.components.RadarScreenHeader
+import com.outlierradar.app.ui.components.RadarSectionLabel
+import com.outlierradar.app.ui.components.RadarStatusPill
 import com.outlierradar.app.ui.theme.LocalAppStrings
-import com.outlierradar.app.ui.theme.PrimaryViolet
-import com.outlierradar.app.ui.theme.SecondaryCyan
+import com.outlierradar.app.ui.theme.RadarRadius
+import com.outlierradar.app.ui.theme.RadarSpacing
+import com.outlierradar.app.ui.theme.radarColors
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -103,6 +113,8 @@ fun HomeScreen(
   modifier: Modifier = Modifier
 ) {
   val appStrings = LocalAppStrings.current
+  val radar = MaterialTheme.radarColors
+
   var showAdvancedFilters by remember { mutableStateOf(false) }
   var searchInput by remember { mutableStateOf(filters.keyword) }
   var multiInput by remember { mutableStateOf(filters.multiKeywords) }
@@ -121,7 +133,6 @@ fun HomeScreen(
   }
 
   val nicheSuggestions = listOf("Tech", "Finance", "Motivation", "Facts", "Comedy", "Gaming", "Cooking")
-  // Rotation handles a single exhausted key; block only when every key is spent.
   val isQuotaBlocked = !quotaStatus.hasUsableKey
   val multiKeywordCount = DiscoveryHelpers.parseKeywordList(filters.multiKeywords).size
   val canSearch = when (filters.mode) {
@@ -131,33 +142,35 @@ fun HomeScreen(
     DiscoveryMode.SIMILAR_TO_OUTLIER -> filters.similarSeedTitle.isNotBlank()
   }
 
+  val activePreset = remember(filters) {
+    when {
+      filters.maxSubs == 1_000L && filters.maxMedianViews == 2_000L && filters.minMultiplier == 100 -> PresetType.TINY_GEMS
+      filters.maxSubs == 10_000L && filters.maxMedianViews == 5_000L && filters.minMultiplier == 50 -> PresetType.BALANCED
+      filters.maxSubs == 100_000L && filters.minMultiplier == 20 -> PresetType.LOOSE
+      else -> null
+    }
+  }
+
+  val searchTextFieldColors = OutlinedTextFieldDefaults.colors(
+    focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+    focusedBorderColor = MaterialTheme.colorScheme.primary,
+    unfocusedBorderColor = radar.borderSubtle
+  )
+
   Column(
     modifier = modifier
       .fillMaxSize()
       .background(MaterialTheme.colorScheme.background)
       .verticalScroll(rememberScrollState())
-      .padding(16.dp)
+      .padding(horizontal = RadarSpacing.md, vertical = RadarSpacing.sm),
+    verticalArrangement = Arrangement.spacedBy(RadarSpacing.md)
   ) {
-    // Header Row with App Title and Quota Badge
-    Row(
-      modifier = Modifier.fillMaxWidth(),
-      horizontalArrangement = Arrangement.SpaceBetween,
-      verticalAlignment = Alignment.CenterVertically
-    ) {
-      Column {
-        Text(
-          text = "Outlier Radar",
-          fontSize = 24.sp,
-          fontWeight = FontWeight.Bold,
-          color = MaterialTheme.colorScheme.onBackground
-        )
-        Text(
-          text = "Viral Shorts Discovery",
-          fontSize = 12.sp,
-          color = SecondaryCyan
-        )
-      }
-      Row(verticalAlignment = Alignment.CenterVertically) {
+    // 1. Header
+    RadarScreenHeader(
+      title = "Outlier Radar",
+      subtitle = "YouTube Shorts discovery",
+      trailing = {
         IconButton(onClick = {
           onThemeModeChange(if (themeMode.equals("LIGHT", true)) "DARK" else "LIGHT")
         }) {
@@ -169,401 +182,423 @@ fun HomeScreen(
         }
         QuotaBadge(quotaStatus = quotaStatus)
       }
-    }
+    )
 
-    // Quota Exceeded Banner (Section 3)
+    // Quota Exceeded Banner
     if (isQuotaBlocked) {
-      Spacer(modifier = Modifier.height(14.dp))
-      Card(
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = AccentRed.copy(alpha = 0.16f)),
-        modifier = Modifier
-          .fillMaxWidth()
-          .testTag("quota_exceeded_banner")
-      ) {
-        Row(
-          modifier = Modifier.padding(12.dp),
-          verticalAlignment = Alignment.CenterVertically
-        ) {
-          Icon(
-            imageVector = Icons.Default.Warning,
-            contentDescription = null,
-            tint = AccentRed,
-            modifier = Modifier.size(22.dp)
-          )
-          Spacer(modifier = Modifier.width(10.dp))
-          Text(
-            text = "Saari API keys ka aaj ka quota khatam ho gaya hai (${quotaStatus.keyCount} keys). " +
-              "Quota resets at ${quotaStatus.resetTimeLocal}.",
-            fontSize = 13.sp,
-            color = AccentRed,
-            fontWeight = FontWeight.SemiBold
-          )
-        }
-      }
+      RadarBanner(
+        message = "Daily API quota reached across ${quotaStatus.keyCount} key(s). Resets at ${quotaStatus.resetTimeLocal}.",
+        tone = RadarBannerTone.DANGER,
+        icon = Icons.Default.Warning,
+        modifier = Modifier.testTag("quota_exceeded_banner")
+      )
     }
 
-    Spacer(modifier = Modifier.height(18.dp))
-
-    // Discovery mode selector
-    Text(
-      text = "Discovery Mode",
-      fontSize = 13.sp,
-      fontWeight = FontWeight.SemiBold,
-      color = MaterialTheme.colorScheme.onSurfaceVariant
-    )
-    Spacer(modifier = Modifier.height(6.dp))
-    Row(
-      modifier = Modifier
-        .fillMaxWidth()
-        .horizontalScroll(rememberScrollState()),
-      horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-      DiscoveryMode.entries.forEach { mode ->
-        FilterChip(
-          selected = filters.mode == mode,
-          onClick = {
-            onFiltersChange(
-              filters.copy(
-                mode = mode,
-                similarSeedVideoId = if (mode == DiscoveryMode.SIMILAR_TO_OUTLIER) {
-                  filters.similarSeedVideoId
-                } else "",
-                similarSeedTitle = if (mode == DiscoveryMode.SIMILAR_TO_OUTLIER) {
-                  filters.similarSeedTitle
-                } else "",
-                similarSeedTags = if (mode == DiscoveryMode.SIMILAR_TO_OUTLIER) {
-                  filters.similarSeedTags
-                } else emptyList()
-              )
-            )
-          },
-          label = { Text(mode.label, fontSize = 12.sp) },
-          colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = PrimaryViolet.copy(alpha = 0.25f),
-            selectedLabelColor = MaterialTheme.colorScheme.onSurface
-          ),
-          modifier = Modifier.testTag("chip_mode_${mode.name}")
-        )
-      }
-    }
-    Text(filters.mode.hint, fontSize = 11.sp, color = SecondaryCyan)
-
-    Spacer(modifier = Modifier.height(10.dp))
-
-    when (filters.mode) {
-      DiscoveryMode.KEYWORD, DiscoveryMode.AUTO_EXPAND -> {
-        OutlinedTextField(
-          value = searchInput,
-          onValueChange = {
-            searchInput = it
-            onFiltersChange(filters.copy(keyword = it))
-          },
-          label = {
-            Text(
-              if (filters.mode == DiscoveryMode.AUTO_EXPAND) {
-                "Seed keyword (Gemini isse 6 niche banayega)"
-              } else {
-                appStrings.searchFieldLabel
-              }
-            )
-          },
-          placeholder = { Text("Keywords...") },
-          singleLine = true,
-          leadingIcon = {
-            Icon(
-              imageVector = Icons.Default.Search,
-              contentDescription = null,
-              tint = PrimaryViolet
-            )
-          },
-          trailingIcon = {
-            if (searchInput.isNotEmpty()) {
-              IconButton(onClick = {
-                searchInput = ""
-                onFiltersChange(filters.copy(keyword = ""))
-              }) {
-                Icon(imageVector = Icons.Default.Clear, contentDescription = "Clear")
-              }
-            }
-          },
-          keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-          keyboardActions = KeyboardActions(
-            onSearch = {
-              if (canSearch && !isSearching && !isQuotaBlocked) {
-                onSearchClick()
-              }
-            }
-          ),
-          shape = RoundedCornerShape(16.dp),
-          colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = MaterialTheme.colorScheme.surface,
-            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-            focusedBorderColor = PrimaryViolet,
-            unfocusedBorderColor = MaterialTheme.colorScheme.outline
-          ),
-          modifier = Modifier
-            .fillMaxWidth()
-            .testTag("home_search_input")
-        )
-
-        if (filters.mode == DiscoveryMode.AUTO_EXPAND) {
-          Spacer(modifier = Modifier.height(8.dp))
-          Button(
-            onClick = onExpandKeywords,
-            enabled = filters.keyword.isNotBlank() && !isExpandingKeywords,
-            shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = PrimaryViolet),
-            modifier = Modifier
-              .fillMaxWidth()
-              .testTag("auto_expand_button")
-          ) {
-            if (isExpandingKeywords) {
-              CircularProgressIndicator(
-                color = Color.White,
-                modifier = Modifier.size(16.dp),
-                strokeWidth = 2.dp
-              )
-            } else {
-              Icon(
-                imageVector = Icons.Default.AutoAwesome,
-                contentDescription = null,
-                modifier = Modifier.size(16.dp),
-                tint = Color.White
-              )
-            }
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-              text = if (isExpandingKeywords) "Niche keywords ban rahe hain..." else "✨ Gemini se 6 niche keywords banao",
-              fontSize = 13.sp,
-              color = Color.White
-            )
-          }
-        }
-      }
-
-      DiscoveryMode.MULTI_KEYWORD -> {
-        OutlinedTextField(
-          value = multiInput,
-          onValueChange = {
-            multiInput = it
-            onFiltersChange(filters.copy(multiKeywords = it))
-          },
-          label = { Text("Keywords (comma se alag, max 5)") },
-          placeholder = { Text("minecraft, cooking, facts") },
-          supportingText = { Text("$multiKeywordCount/5 keywords") },
-          singleLine = true,
-          leadingIcon = {
-            Icon(
-              imageVector = Icons.Default.Search,
-              contentDescription = null,
-              tint = PrimaryViolet
-            )
-          },
-          keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-          keyboardActions = KeyboardActions(
-            onSearch = {
-              if (canSearch && !isSearching && !isQuotaBlocked) onSearchClick()
-            }
-          ),
-          shape = RoundedCornerShape(16.dp),
-          colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = MaterialTheme.colorScheme.surface,
-            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-            focusedBorderColor = PrimaryViolet,
-            unfocusedBorderColor = MaterialTheme.colorScheme.outline
-          ),
-          modifier = Modifier
-            .fillMaxWidth()
-            .testTag("home_multi_keyword_input")
-        )
-      }
-
-      DiscoveryMode.CHANNEL_SCAN -> {
-        OutlinedTextField(
-          value = channelInput,
-          onValueChange = {
-            channelInput = it
-            onFiltersChange(filters.copy(channelInput = it))
-          },
-          label = { Text("Channel URL / @handle / UC id") },
-          placeholder = { Text("https://youtube.com/@MrBeast") },
-          supportingText = { Text("Shorts UUSH playlist se aate hain, search quota use nahi hota.") },
-          singleLine = true,
-          leadingIcon = {
-            Icon(
-              imageVector = Icons.Default.Search,
-              contentDescription = null,
-              tint = PrimaryViolet
-            )
-          },
-          keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-          keyboardActions = KeyboardActions(
-            onSearch = {
-              if (canSearch && !isSearching && !isQuotaBlocked) onSearchClick()
-            }
-          ),
-          shape = RoundedCornerShape(16.dp),
-          colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = MaterialTheme.colorScheme.surface,
-            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-            focusedBorderColor = PrimaryViolet,
-            unfocusedBorderColor = MaterialTheme.colorScheme.outline
-          ),
-          modifier = Modifier
-            .fillMaxWidth()
-            .testTag("home_channel_input")
-        )
-      }
-
-      DiscoveryMode.SIMILAR_TO_OUTLIER -> {
-        Card(
-          shape = RoundedCornerShape(16.dp),
-          colors = CardDefaults.cardColors(containerColor = PrimaryViolet.copy(alpha = 0.12f)),
-          modifier = Modifier
-            .fillMaxWidth()
-            .testTag("similar_mode_banner")
-        ) {
-          Column(modifier = Modifier.padding(12.dp)) {
-            Text(
-              text = "🔍 Similar to: " +
-                filters.similarSeedTitle.ifBlank { "koi result card chuno" },
-              fontSize = 13.sp,
-              fontWeight = FontWeight.SemiBold,
-              color = MaterialTheme.colorScheme.onSurface,
-              maxLines = 2
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-              text = if (filters.similarSeedTitle.isBlank()) {
-                "Results tab me kisi card par 🔍 button dabao, ya seed keyword daal kar search karo."
-              } else {
-                "Top tags + title keywords se naya search chalega."
-              },
-              fontSize = 11.sp,
-              color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-          }
-        }
-      }
-    }
-
-    Spacer(modifier = Modifier.height(10.dp))
-
-    val supportsKeywordChips = filters.mode != DiscoveryMode.CHANNEL_SCAN
-    if (supportsKeywordChips) {
-      // Niche Filter Chips
-      Row(
-        modifier = Modifier
-          .fillMaxWidth()
-          .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-      ) {
-        nicheSuggestions.forEach { niche ->
-          FilterChip(
-            selected = filters.keyword.equals(niche, ignoreCase = true),
-            onClick = {
-              searchInput = niche
-              onFiltersChange(filters.copy(keyword = niche))
-            },
-            label = { Text(niche, fontSize = 12.sp) },
-            colors = FilterChipDefaults.filterChipColors(
-              selectedContainerColor = PrimaryViolet.copy(alpha = 0.25f),
-              selectedLabelColor = MaterialTheme.colorScheme.onSurface
-            ),
-            modifier = Modifier.testTag("chip_niche_$niche")
-          )
-        }
-      }
-
-      Spacer(modifier = Modifier.height(10.dp))
-    }
-
-    // High-Outlier Micro-Niches (Gemini keywords when available, hardcoded fallback otherwise)
-    val microNiches = remember(filters.keyword, expandedKeywords) {
-      if (expandedKeywords.isNotEmpty()) expandedKeywords
-      else OutlierCalculator.getMicroNichesFor(filters.keyword)
-    }
-    Text(
-      text = if (expandedKeywords.isNotEmpty()) {
-        "✨ Gemini Micro-Niche Keywords:"
-      } else {
-        "🔥 Viral Micro-Niche Ideas (Small-Channel Gems):"
-      },
-      fontSize = 12.sp,
-      fontWeight = FontWeight.SemiBold,
-      color = SecondaryCyan
-    )
-    Spacer(modifier = Modifier.height(6.dp))
-    Row(
-      modifier = Modifier
-        .fillMaxWidth()
-        .horizontalScroll(rememberScrollState()),
-      horizontalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-      microNiches.forEach { subNiche ->
-        SuggestionChip(
-          onClick = {
-            searchInput = subNiche
-            val looseWithSubNiche = Presets.applyPreset(PresetType.LOOSE, filters)
-              .copy(keyword = subNiche, mode = DiscoveryMode.KEYWORD)
-            onFiltersChange(looseWithSubNiche)
-            if (!isQuotaBlocked && !isSearching) {
-              onSearchClick()
-            }
-          },
-          label = { Text("✨ $subNiche", fontSize = 11.sp) }
-        )
-      }
-    }
-
-    Spacer(modifier = Modifier.height(16.dp))
-
-    // Presets Row
-    Text(
-      text = appStrings.presetStrategies,
-      fontSize = 13.sp,
-      fontWeight = FontWeight.SemiBold,
-      color = MaterialTheme.colorScheme.onSurfaceVariant
-    )
-    Spacer(modifier = Modifier.height(8.dp))
+    // 2. Discovery Overview Strip (real telemetry only)
     Row(
       modifier = Modifier.fillMaxWidth(),
-      horizontalArrangement = Arrangement.spacedBy(8.dp)
+      horizontalArrangement = Arrangement.spacedBy(RadarSpacing.xs)
     ) {
-      PresetChip(
-        title = "🎯 Tiny channel gems",
-        subtitle = "≤1K subs, ≤2K med, 100x",
+      RadarMetricTile(
+        label = "Search calls",
+        value = "${quotaStatus.searchCalls}/${quotaStatus.searchLimit}",
+        valueColor = if (isQuotaBlocked) radar.danger else MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.weight(1f)
+      )
+      RadarMetricTile(
+        label = "Main units",
+        value = "${quotaStatus.mainUnits}/${quotaStatus.mainLimit}",
+        modifier = Modifier.weight(1f)
+      )
+      RadarMetricTile(
+        label = "Target",
+        value = "${filters.minMultiplier}x+",
+        subtitle = "≤${OutlierCalculator.formatCompactNumber(filters.maxSubs)} subs",
+        valueColor = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.weight(1f)
+      )
+    }
+
+    // 3. Primary Search & Mode Workspace
+    RadarCard {
+      Column(
+        modifier = Modifier.padding(RadarSpacing.md),
+        verticalArrangement = Arrangement.spacedBy(RadarSpacing.sm)
+      ) {
+        RadarSectionLabel(
+          text = "Discovery Mode",
+          trailing = filters.mode.label
+        )
+
+        Row(
+          modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+          horizontalArrangement = Arrangement.spacedBy(RadarSpacing.xs)
+        ) {
+          DiscoveryMode.entries.forEach { mode ->
+            FilterChip(
+              selected = filters.mode == mode,
+              onClick = {
+                onFiltersChange(
+                  filters.copy(
+                    mode = mode,
+                    similarSeedVideoId = if (mode == DiscoveryMode.SIMILAR_TO_OUTLIER) filters.similarSeedVideoId else "",
+                    similarSeedTitle = if (mode == DiscoveryMode.SIMILAR_TO_OUTLIER) filters.similarSeedTitle else "",
+                    similarSeedTags = if (mode == DiscoveryMode.SIMILAR_TO_OUTLIER) filters.similarSeedTags else emptyList()
+                  )
+                )
+              },
+              label = { Text(mode.label, style = MaterialTheme.typography.labelMedium) },
+              colors = FilterChipDefaults.filterChipColors(
+                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+              ),
+              modifier = Modifier.testTag("chip_mode_${mode.name}")
+            )
+          }
+        }
+
+        Text(
+          text = filters.mode.hint,
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        when (filters.mode) {
+          DiscoveryMode.KEYWORD, DiscoveryMode.AUTO_EXPAND -> {
+            OutlinedTextField(
+              value = searchInput,
+              onValueChange = {
+                searchInput = it
+                onFiltersChange(filters.copy(keyword = it))
+              },
+              label = {
+                Text(
+                  if (filters.mode == DiscoveryMode.AUTO_EXPAND) {
+                    "Seed keyword (expands into 6 niches)"
+                  } else {
+                    appStrings.searchFieldLabel
+                  }
+                )
+              },
+              placeholder = { Text("Keywords...") },
+              singleLine = true,
+              leadingIcon = {
+                Icon(
+                  imageVector = Icons.Default.Search,
+                  contentDescription = null,
+                  tint = MaterialTheme.colorScheme.primary
+                )
+              },
+              trailingIcon = {
+                if (searchInput.isNotEmpty()) {
+                  IconButton(onClick = {
+                    searchInput = ""
+                    onFiltersChange(filters.copy(keyword = ""))
+                  }) {
+                    Icon(imageVector = Icons.Default.Clear, contentDescription = "Clear")
+                  }
+                }
+              },
+              keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+              keyboardActions = KeyboardActions(
+                onSearch = {
+                  if (canSearch && !isSearching && !isQuotaBlocked) {
+                    onSearchClick()
+                  }
+                }
+              ),
+              shape = RoundedCornerShape(RadarRadius.sm),
+              colors = searchTextFieldColors,
+              modifier = Modifier
+                .fillMaxWidth()
+                .testTag("home_search_input")
+            )
+
+            if (filters.mode == DiscoveryMode.AUTO_EXPAND) {
+              OutlinedButton(
+                onClick = onExpandKeywords,
+                enabled = filters.keyword.isNotBlank() && !isExpandingKeywords,
+                shape = RoundedCornerShape(RadarRadius.sm),
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .testTag("auto_expand_button")
+              ) {
+                if (isExpandingKeywords) {
+                  CircularProgressIndicator(
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(16.dp),
+                    strokeWidth = 2.dp
+                  )
+                } else {
+                  Icon(
+                    imageVector = Icons.Default.AutoAwesome,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                  )
+                }
+                Spacer(modifier = Modifier.width(RadarSpacing.xs))
+                Text(
+                  text = if (isExpandingKeywords) "Generating niche keywords..." else "Generate 6 niche keywords",
+                  style = MaterialTheme.typography.labelLarge
+                )
+              }
+            }
+          }
+
+          DiscoveryMode.MULTI_KEYWORD -> {
+            OutlinedTextField(
+              value = multiInput,
+              onValueChange = {
+                multiInput = it
+                onFiltersChange(filters.copy(multiKeywords = it))
+              },
+              label = { Text("Keywords (comma-separated, max 5)") },
+              placeholder = { Text("minecraft, cooking, facts") },
+              supportingText = { Text("$multiKeywordCount/5 keywords") },
+              singleLine = true,
+              leadingIcon = {
+                Icon(
+                  imageVector = Icons.Default.Search,
+                  contentDescription = null,
+                  tint = MaterialTheme.colorScheme.primary
+                )
+              },
+              keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+              keyboardActions = KeyboardActions(
+                onSearch = {
+                  if (canSearch && !isSearching && !isQuotaBlocked) onSearchClick()
+                }
+              ),
+              shape = RoundedCornerShape(RadarRadius.sm),
+              colors = searchTextFieldColors,
+              modifier = Modifier
+                .fillMaxWidth()
+                .testTag("home_multi_keyword_input")
+            )
+          }
+
+          DiscoveryMode.CHANNEL_SCAN -> {
+            OutlinedTextField(
+              value = channelInput,
+              onValueChange = {
+                channelInput = it
+                onFiltersChange(filters.copy(channelInput = it))
+              },
+              label = { Text("Channel URL / @handle / UC ID") },
+              placeholder = { Text("https://youtube.com/@MrBeast") },
+              supportingText = { Text("Scans Shorts directly via playlist without search quota.") },
+              singleLine = true,
+              leadingIcon = {
+                Icon(
+                  imageVector = Icons.Default.Search,
+                  contentDescription = null,
+                  tint = MaterialTheme.colorScheme.primary
+                )
+              },
+              keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+              keyboardActions = KeyboardActions(
+                onSearch = {
+                  if (canSearch && !isSearching && !isQuotaBlocked) onSearchClick()
+                }
+              ),
+              shape = RoundedCornerShape(RadarRadius.sm),
+              colors = searchTextFieldColors,
+              modifier = Modifier
+                .fillMaxWidth()
+                .testTag("home_channel_input")
+            )
+          }
+
+          DiscoveryMode.SIMILAR_TO_OUTLIER -> {
+            RadarCard(
+              containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+              borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+              modifier = Modifier.testTag("similar_mode_banner")
+            ) {
+              Column(modifier = Modifier.padding(RadarSpacing.sm)) {
+                Text(
+                  text = "Seed: " + filters.similarSeedTitle.ifBlank { "No Short selected yet" },
+                  style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                  color = MaterialTheme.colorScheme.onSurface,
+                  maxLines = 2,
+                  overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                  text = if (filters.similarSeedTitle.isBlank()) {
+                    "Use Find Similar on any video card in Results to seed a discovery search."
+                  } else {
+                    "Searches using top tags and title keywords from this Short."
+                  },
+                  style = MaterialTheme.typography.bodySmall,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+              }
+            }
+          }
+        }
+
+        // Niche chips
+        if (filters.mode != DiscoveryMode.CHANNEL_SCAN) {
+          Row(
+            modifier = Modifier
+              .fillMaxWidth()
+              .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(RadarSpacing.xs)
+          ) {
+            nicheSuggestions.forEach { niche ->
+              FilterChip(
+                selected = filters.keyword.equals(niche, ignoreCase = true),
+                onClick = {
+                  searchInput = niche
+                  onFiltersChange(filters.copy(keyword = niche))
+                },
+                label = { Text(niche, style = MaterialTheme.typography.labelMedium) },
+                colors = FilterChipDefaults.filterChipColors(
+                  selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                  selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                ),
+                modifier = Modifier.testTag("chip_niche_$niche")
+              )
+            }
+          }
+        }
+
+        // Micro-niche ideas
+        val microNiches = remember(filters.keyword, expandedKeywords) {
+          if (expandedKeywords.isNotEmpty()) expandedKeywords
+          else OutlierCalculator.getMicroNichesFor(filters.keyword)
+        }
+        Text(
+          text = if (expandedKeywords.isNotEmpty()) "Expanded Micro-Niches" else "Small-Channel Micro-Niche Ideas",
+          style = MaterialTheme.typography.labelMedium,
+          color = MaterialTheme.colorScheme.secondary
+        )
+        Row(
+          modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+          horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+          microNiches.forEach { subNiche ->
+            SuggestionChip(
+              onClick = {
+                searchInput = subNiche
+                val looseWithSubNiche = Presets.applyPreset(PresetType.LOOSE, filters)
+                  .copy(keyword = subNiche, mode = DiscoveryMode.KEYWORD)
+                onFiltersChange(looseWithSubNiche)
+                if (!isQuotaBlocked && !isSearching) {
+                  onSearchClick()
+                }
+              },
+              label = { Text(subNiche, style = MaterialTheme.typography.labelSmall) }
+            )
+          }
+        }
+
+        // Primary CTA
+        Button(
+          onClick = onSearchClick,
+          enabled = canSearch && !isSearching && !isQuotaBlocked,
+          shape = RoundedCornerShape(RadarRadius.sm),
+          colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+            disabledContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+          ),
+          modifier = Modifier
+            .fillMaxWidth()
+            .height(52.dp)
+            .testTag("find_outliers_button")
+        ) {
+          if (isSearching) {
+            CircularProgressIndicator(
+              color = MaterialTheme.colorScheme.onPrimary,
+              modifier = Modifier.size(20.dp),
+              strokeWidth = 2.5.dp
+            )
+            Spacer(modifier = Modifier.width(RadarSpacing.xs))
+            Text("Searching...", style = MaterialTheme.typography.labelLarge)
+          } else {
+            Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(RadarSpacing.xs))
+            Text(
+              text = when (filters.mode) {
+                DiscoveryMode.MULTI_KEYWORD -> "Merge $multiKeywordCount Keywords"
+                DiscoveryMode.AUTO_EXPAND -> "Auto-Expand & Find Outliers"
+                DiscoveryMode.CHANNEL_SCAN -> "Scan Channel Shorts"
+                DiscoveryMode.SIMILAR_TO_OUTLIER -> "Find Similar Shorts"
+                DiscoveryMode.KEYWORD -> appStrings.findOutliersBtn
+              },
+              style = MaterialTheme.typography.labelLarge
+            )
+          }
+        }
+
+        if (progressMessage != null) {
+          Row(
+            modifier = Modifier
+              .fillMaxWidth()
+              .clip(RoundedCornerShape(RadarRadius.sm))
+              .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f))
+              .padding(horizontal = RadarSpacing.sm, vertical = RadarSpacing.xs),
+            verticalAlignment = Alignment.CenterVertically
+          ) {
+            CircularProgressIndicator(
+              color = MaterialTheme.colorScheme.secondary,
+              modifier = Modifier.size(16.dp),
+              strokeWidth = 2.dp
+            )
+            Spacer(modifier = Modifier.width(RadarSpacing.xs))
+            Text(
+              text = progressMessage,
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSecondaryContainer
+            )
+          }
+        }
+      }
+    }
+
+    // 4. Strategy Presets
+    RadarSectionLabel(
+      text = appStrings.presetStrategies,
+      trailing = activePreset?.name?.lowercase()?.replaceFirstChar { it.uppercase() } ?: "Custom"
+    )
+    Row(
+      modifier = Modifier.fillMaxWidth(),
+      horizontalArrangement = Arrangement.spacedBy(RadarSpacing.xs)
+    ) {
+      PresetCard(
+        title = "Tiny Gems",
+        subtitle = "≤1K subs · 100x",
+        selected = activePreset == PresetType.TINY_GEMS,
         onClick = { onFiltersChange(Presets.applyPreset(PresetType.TINY_GEMS, filters)) },
         modifier = Modifier.weight(1f)
       )
-      PresetChip(
-        title = "⚖️ Balanced",
-        subtitle = "≤10K subs, ≤5K med, 50x",
+      PresetCard(
+        title = "Balanced",
+        subtitle = "≤10K subs · 50x",
+        selected = activePreset == PresetType.BALANCED,
         onClick = { onFiltersChange(Presets.applyPreset(PresetType.BALANCED, filters)) },
         modifier = Modifier.weight(1f)
       )
-      PresetChip(
-        title = "🌊 Loose",
-        subtitle = "≤100K subs, 100K+, 20x",
+      PresetCard(
+        title = "Loose",
+        subtitle = "≤100K subs · 20x",
+        selected = activePreset == PresetType.LOOSE,
         onClick = { onFiltersChange(Presets.applyPreset(PresetType.LOOSE, filters)) },
         modifier = Modifier.weight(1f)
       )
     }
 
-    Spacer(modifier = Modifier.height(18.dp))
-
-    // Advanced Filters Expandable Card
-    Card(
-      modifier = Modifier
-        .fillMaxWidth()
-        .testTag("advanced_filters_card"),
-      shape = RoundedCornerShape(18.dp),
-      colors = CardDefaults.cardColors(
-        containerColor = MaterialTheme.colorScheme.surface
-      )
+    // 5. Advanced Filters Expandable Card
+    RadarCard(
+      modifier = Modifier.testTag("advanced_filters_card")
     ) {
-      Column(modifier = Modifier.padding(14.dp)) {
+      Column(modifier = Modifier.padding(RadarSpacing.md)) {
         Row(
           modifier = Modifier
             .fillMaxWidth()
@@ -573,329 +608,220 @@ fun HomeScreen(
           Icon(
             imageVector = Icons.Default.Tune,
             contentDescription = null,
-            tint = PrimaryViolet,
+            tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(18.dp)
           )
-          Spacer(modifier = Modifier.width(8.dp))
-          Text(
-            text = appStrings.advancedFilters,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface
-          )
-          Spacer(modifier = Modifier.weight(1f))
+          Spacer(modifier = Modifier.width(RadarSpacing.xs))
+          Column(modifier = Modifier.weight(1f)) {
+            Text(
+              text = appStrings.advancedFilters,
+              style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+              color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+              text = "≤${OutlierCalculator.formatCompactNumber(filters.maxSubs)} subs · ${filters.minMultiplier}x · ${filters.recency}",
+              style = MaterialTheme.typography.labelSmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+          }
           Icon(
             imageVector = if (showAdvancedFilters) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-            contentDescription = null,
+            contentDescription = if (showAdvancedFilters) "Collapse filters" else "Expand filters",
             tint = MaterialTheme.colorScheme.onSurfaceVariant
           )
         }
 
         AnimatedVisibility(visible = showAdvancedFilters) {
-          Column(modifier = Modifier.padding(top = 14.dp)) {
-            // Subscriber RangeSlider (0 to 100K)
-            Text(
-              text = "Channel Subscribers: ${OutlierCalculator.formatCompactNumber(filters.minSubs)} - ${OutlierCalculator.formatCompactNumber(filters.maxSubs)}",
-              fontSize = 13.sp,
-              color = MaterialTheme.colorScheme.onSurface
-            )
-            RangeSlider(
-              value = (filters.minSubs.toFloat() / 1000f)..(filters.maxSubs.toFloat() / 1000f),
-              onValueChange = { range ->
-                onFiltersChange(
-                  filters.copy(
-                    minSubs = (range.start * 1000).toLong(),
-                    maxSubs = (range.endInclusive * 1000).toLong()
+          Column(
+            modifier = Modifier.padding(top = RadarSpacing.md),
+            verticalArrangement = Arrangement.spacedBy(RadarSpacing.sm)
+          ) {
+            HorizontalDivider(color = radar.borderSubtle)
+
+            Column {
+              Text(
+                text = "Channel Subscribers: ${OutlierCalculator.formatCompactNumber(filters.minSubs)} - ${OutlierCalculator.formatCompactNumber(filters.maxSubs)}",
+                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                color = MaterialTheme.colorScheme.onSurface
+              )
+              RangeSlider(
+                value = (filters.minSubs.toFloat() / 1000f)..(filters.maxSubs.toFloat() / 1000f),
+                onValueChange = { range ->
+                  onFiltersChange(
+                    filters.copy(
+                      minSubs = (range.start * 1000).toLong(),
+                      maxSubs = (range.endInclusive * 1000).toLong()
+                    )
                   )
-                )
-              },
-              valueRange = 0f..100f,
-              steps = 19,
-              colors = SliderDefaults.colors(
-                thumbColor = PrimaryViolet,
-                activeTrackColor = PrimaryViolet
-              ),
-              modifier = Modifier.testTag("slider_subscribers")
+                },
+                valueRange = 0f..100f,
+                steps = 19,
+                colors = SliderDefaults.colors(
+                  thumbColor = MaterialTheme.colorScheme.primary,
+                  activeTrackColor = MaterialTheme.colorScheme.primary
+                ),
+                modifier = Modifier.testTag("slider_subscribers")
+              )
+            }
+
+            FilterChipGroup(
+              label = "Min Viral Views: ${OutlierCalculator.formatCompactNumber(filters.minViralViews)}",
+              items = listOf(100_000L to "100K", 500_000L to "500K", 1_000_000L to "1M", 5_000_000L to "5M"),
+              selectedValue = filters.minViralViews,
+              onSelect = { onFiltersChange(filters.copy(minViralViews = it)) }
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Min Viral Views [100K, 500K, 1M, 5M]
-            Text(
-              text = "Min Viral Views: ${OutlierCalculator.formatCompactNumber(filters.minViralViews)}",
-              fontSize = 13.sp,
-              color = MaterialTheme.colorScheme.onSurface
+            FilterChipGroup(
+              label = "Max Channel Median Views: ${OutlierCalculator.formatCompactNumber(filters.maxMedianViews)}",
+              items = listOf(1_000L to "1K", 2_000L to "2K", 5_000L to "5K", 10_000L to "10K", 20_000L to "20K", 25_000L to "25K"),
+              selectedValue = filters.maxMedianViews,
+              onSelect = { onFiltersChange(filters.copy(maxMedianViews = it)) }
             )
-            Spacer(modifier = Modifier.height(6.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-              listOf(100_000L to "100K", 500_000L to "500K", 1_000_000L to "1M", 5_000_000L to "5M").forEach { (v, label) ->
-                ElevatedFilterChip(
-                  selected = filters.minViralViews == v,
-                  onClick = { onFiltersChange(filters.copy(minViralViews = v)) },
-                  label = { Text(label, fontSize = 12.sp) }
-                )
+
+            FilterChipGroup(
+              label = "Min Outlier Multiplier: ${filters.minMultiplier}x",
+              items = listOf(20 to "20x", 50 to "50x", 100 to "100x", 500 to "500x"),
+              selectedValue = filters.minMultiplier,
+              onSelect = { onFiltersChange(filters.copy(minMultiplier = it)) }
+            )
+
+            FilterChipGroup(
+              label = "Sample Shorts per Channel: ${filters.samplePerChannel}",
+              items = listOf(20 to "20 Shorts", 50 to "50 Shorts"),
+              selectedValue = filters.samplePerChannel,
+              onSelect = { onFiltersChange(filters.copy(samplePerChannel = it)) }
+            )
+
+            FilterChipGroup(
+              label = "Baseline Age (skip fresh Shorts): ${filters.minBaselineAgeHours}h",
+              items = listOf(24 to "24h", 72 to "72h", 168 to "7d"),
+              selectedValue = filters.minBaselineAgeHours,
+              onSelect = { onFiltersChange(filters.copy(minBaselineAgeHours = it)) }
+            )
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+              Text(
+                text = "Uploaded Within (Recency)",
+                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                color = MaterialTheme.colorScheme.onSurface
+              )
+              FlowRow(horizontalArrangement = Arrangement.spacedBy(RadarSpacing.xs)) {
+                listOf("7d", "30d", "90d", "6mo", "1y", "any").forEach { rec ->
+                  ElevatedFilterChip(
+                    selected = filters.recency.equals(rec, ignoreCase = true),
+                    onClick = { onFiltersChange(filters.copy(recency = rec)) },
+                    label = { Text(rec.uppercase(), style = MaterialTheme.typography.labelMedium) }
+                  )
+                }
               }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Max Median Views (default 5,000)
-            Text(
-              text = "Max Channel Median Views: ${OutlierCalculator.formatCompactNumber(filters.maxMedianViews)}",
-              fontSize = 13.sp,
-              color = MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-              listOf(1_000L to "1K", 2_000L to "2K", 5_000L to "5K", 10_000L to "10K", 20_000L to "20K", 25_000L to "25K").forEach { (med, label) ->
-                ElevatedFilterChip(
-                  selected = filters.maxMedianViews == med,
-                  onClick = { onFiltersChange(filters.copy(maxMedianViews = med)) },
-                  label = { Text(label, fontSize = 12.sp) }
-                )
-              }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Min Multiplier [20x, 50x, 100x, 500x]
-            Text(
-              text = "Min Outlier Multiplier: ${filters.minMultiplier}x",
-              fontSize = 13.sp,
-              color = MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-              listOf(20, 50, 100, 500).forEach { mul ->
-                ElevatedFilterChip(
-                  selected = filters.minMultiplier == mul,
-                  onClick = { onFiltersChange(filters.copy(minMultiplier = mul)) },
-                  label = { Text("${mul}x", fontSize = 12.sp) }
-                )
-              }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Sample per channel [20, 50] (default 50)
-            Text(
-              text = "Sample Shorts per Channel: ${filters.samplePerChannel}",
-              fontSize = 13.sp,
-              color = MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-              listOf(20, 50).forEach { smp ->
-                ElevatedFilterChip(
-                  selected = filters.samplePerChannel == smp,
-                  onClick = { onFiltersChange(filters.copy(samplePerChannel = smp)) },
-                  label = { Text("$smp Shorts", fontSize = 12.sp) }
-                )
-              }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Baseline age: fresh Shorts are skipped from the channel baseline
-            Text(
-              text = "Baseline age (skip fresh Shorts): ${filters.minBaselineAgeHours}h",
-              fontSize = 13.sp,
-              color = MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-              listOf(24 to "24h", 72 to "72h", 168 to "7d").forEach { (hrs, label) ->
-                ElevatedFilterChip(
-                  selected = filters.minBaselineAgeHours == hrs,
-                  onClick = { onFiltersChange(filters.copy(minBaselineAgeHours = hrs)) },
-                  label = { Text(label, fontSize = 12.sp) }
-                )
-              }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Recency [7d, 30d, 90d, 6mo, 1y, any]
-            Text(
-              text = "Uploaded Within (Recency)",
-              fontSize = 13.sp,
-              color = MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-              listOf("7d", "30d", "90d", "6mo", "1y", "any").forEach { rec ->
-                ElevatedFilterChip(
-                  selected = filters.recency.equals(rec, ignoreCase = true),
-                  onClick = { onFiltersChange(filters.copy(recency = rec)) },
-                  label = { Text(rec.uppercase(), fontSize = 12.sp) }
-                )
-              }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Exclude keywords (e.g. song, edit, status)
             OutlinedTextField(
               value = filters.excludeKeywords,
               onValueChange = { onFiltersChange(filters.copy(excludeKeywords = it)) },
-              label = { Text("Exclude keywords (comma se alag)") },
+              label = { Text("Exclude keywords (comma-separated)") },
               placeholder = { Text("song, edit, status") },
               singleLine = true,
-              shape = RoundedCornerShape(12.dp),
-              colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = MaterialTheme.colorScheme.surface,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                focusedBorderColor = PrimaryViolet,
-                unfocusedBorderColor = MaterialTheme.colorScheme.outline
-              ),
+              shape = RoundedCornerShape(RadarRadius.sm),
+              colors = searchTextFieldColors,
               modifier = Modifier
                 .fillMaxWidth()
                 .testTag("exclude_keywords_input")
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Min likes ratio [Off, 1%, 2%, 5%]
-            Text(
-              text = "Min Likes Ratio (likes / views)",
-              fontSize = 13.sp,
-              color = MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-              listOf(0.0 to "Off", 0.01 to "1%", 0.02 to "2%", 0.05 to "5%").forEach { (ratio, label) ->
-                ElevatedFilterChip(
-                  selected = filters.minLikesRatio == ratio,
-                  onClick = { onFiltersChange(filters.copy(minLikesRatio = ratio)) },
-                  label = { Text(label, fontSize = 12.sp) }
-                )
-              }
-            }
-            if (filters.minLikesRatio > 0.0) {
-              Text(
-                text = "Likes chhupi hui Shorts skip ho jayengi.",
-                fontSize = 10.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+              FilterChipGroup(
+                label = "Min Likes Ratio (likes / views)",
+                items = listOf(0.0 to "Off", 0.01 to "1%", 0.02 to "2%", 0.05 to "5%"),
+                selectedValue = filters.minLikesRatio,
+                onSelect = { onFiltersChange(filters.copy(minLikesRatio = it)) }
               )
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Viral Short age [Any, 7d, 30d, 90d]
-            Text(
-              text = "Viral Short Kitna Naya Ho",
-              fontSize = 13.sp,
-              color = MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-              listOf(0 to "Any", 7 to "7d", 30 to "30d", 90 to "90d").forEach { (days, label) ->
-                ElevatedFilterChip(
-                  selected = filters.maxViralAgeDays == days,
-                  onClick = { onFiltersChange(filters.copy(maxViralAgeDays = days)) },
-                  label = { Text(label, fontSize = 12.sp) }
+              if (filters.minLikesRatio > 0.0) {
+                Text(
+                  text = "Shorts with hidden likes will be skipped.",
+                  style = MaterialTheme.typography.labelSmall,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
               }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Small-channel replicable filter (1of10/NexLev)
-            Text(
-              text = "Replicable (small channel) max subs",
-              fontSize = 13.sp,
-              color = MaterialTheme.colorScheme.onSurface
+            FilterChipGroup(
+              label = "Max Viral Short Age",
+              items = listOf(0 to "Any", 7 to "7d", 30 to "30d", 90 to "90d"),
+              selectedValue = filters.maxViralAgeDays,
+              onSelect = { onFiltersChange(filters.copy(maxViralAgeDays = it)) }
             )
-            Spacer(modifier = Modifier.height(6.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-              listOf(0L to "Off", 10_000L to "10K", 25_000L to "25K", 50_000L to "50K", 100_000L to "100K").forEach { (subs, label) ->
-                ElevatedFilterChip(
-                  selected = filters.smallChannelMaxSubs == subs,
-                  onClick = { onFiltersChange(filters.copy(smallChannelMaxSubs = subs)) },
-                  label = { Text(label, fontSize = 12.sp) }
-                )
-              }
-            }
 
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-              text = "Viral Short published within",
-              fontSize = 13.sp,
-              color = MaterialTheme.colorScheme.onSurface
+            FilterChipGroup(
+              label = "Replicable (small channel max subs)",
+              items = listOf(0L to "Off", 10_000L to "10K", 25_000L to "25K", 50_000L to "50K", 100_000L to "100K"),
+              selectedValue = filters.smallChannelMaxSubs,
+              onSelect = { onFiltersChange(filters.copy(smallChannelMaxSubs = it)) }
             )
-            Spacer(modifier = Modifier.height(6.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-              listOf(0 to "Any", 7 to "7d", 30 to "30d", 60 to "60d", 90 to "90d").forEach { (days, label) ->
-                ElevatedFilterChip(
-                  selected = filters.publishedWithinDays == days,
-                  onClick = { onFiltersChange(filters.copy(publishedWithinDays = days)) },
-                  label = { Text(label, fontSize = 12.sp) }
-                )
-              }
-            }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            FilterChipGroup(
+              label = "Viral Short Published Within",
+              items = listOf(0 to "Any", 7 to "7d", 30 to "30d", 60 to "60d", 90 to "90d"),
+              selectedValue = filters.publishedWithinDays,
+              onSelect = { onFiltersChange(filters.copy(publishedWithinDays = it)) }
+            )
 
-            // Region [IN, US, Any] & Language [Hindi, English, Any]
             Row(
               modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.spacedBy(16.dp)
+              horizontalArrangement = Arrangement.spacedBy(RadarSpacing.sm)
             ) {
-              Column(modifier = Modifier.weight(1f)) {
-                Text("Region", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+              Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Region", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                   listOf("IN", "US", "Any").forEach { reg ->
                     FilterChip(
                       selected = filters.regionCode.equals(reg, ignoreCase = true),
                       onClick = { onFiltersChange(filters.copy(regionCode = reg)) },
-                      label = { Text(reg, fontSize = 11.sp) }
+                      label = { Text(reg, style = MaterialTheme.typography.labelSmall) }
                     )
                   }
                 }
               }
 
-              Column(modifier = Modifier.weight(1f)) {
-                Text("Language", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+              Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Language", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                   listOf("Hindi", "English", "Any").forEach { lang ->
                     FilterChip(
                       selected = filters.language.equals(lang, ignoreCase = true),
                       onClick = { onFiltersChange(filters.copy(language = lang)) },
-                      label = { Text(lang.take(4), fontSize = 11.sp) }
+                      label = { Text(lang.take(4), style = MaterialTheme.typography.labelSmall) }
                     )
                   }
                 }
               }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Max Duration [60s, 180s] & Pages per search [1, 2, 3]
             Row(
               modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.spacedBy(16.dp)
+              horizontalArrangement = Arrangement.spacedBy(RadarSpacing.sm)
             ) {
-              Column(modifier = Modifier.weight(1f)) {
-                Text("Max Duration", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+              Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Max Duration", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                   listOf(60L to "60s", 180L to "180s").forEach { (dur, l) ->
                     FilterChip(
                       selected = filters.maxDurationSeconds == dur,
                       onClick = { onFiltersChange(filters.copy(maxDurationSeconds = dur)) },
-                      label = { Text(l, fontSize = 11.sp) }
+                      label = { Text(l, style = MaterialTheme.typography.labelSmall) }
                     )
                   }
                 }
               }
 
-              Column(modifier = Modifier.weight(1f)) {
-                Text("Pages (Search Calls)", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+              Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Pages / Search", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                   listOf(1, 2, 3).forEach { pg ->
                     FilterChip(
                       selected = filters.pagesPerSearch == pg,
                       onClick = { onFiltersChange(filters.copy(pagesPerSearch = pg)) },
-                      label = { Text("$pg", fontSize = 11.sp) }
+                      label = { Text("$pg", style = MaterialTheme.typography.labelSmall) }
                     )
                   }
                 }
@@ -906,144 +832,73 @@ fun HomeScreen(
       }
     }
 
-    Spacer(modifier = Modifier.height(24.dp))
-
-    // Find Outliers 🔥 Button
-    Button(
-      onClick = { onSearchClick() },
-      enabled = canSearch && !isSearching && !isQuotaBlocked,
-      shape = RoundedCornerShape(24.dp),
-      colors = ButtonDefaults.buttonColors(
-        containerColor = AccentRed,
-        disabledContainerColor = AccentRed.copy(alpha = 0.4f)
-      ),
-      modifier = Modifier
-        .fillMaxWidth()
-        .height(56.dp)
-        .testTag("find_outliers_button")
-    ) {
-      if (isSearching) {
-        CircularProgressIndicator(
-          color = Color.White,
-          modifier = Modifier.size(24.dp),
-          strokeWidth = 2.5.dp
-        )
-      } else {
-        Text(
-          text = when (filters.mode) {
-            DiscoveryMode.MULTI_KEYWORD -> "Merge $multiKeywordCount Keywords"
-            DiscoveryMode.AUTO_EXPAND -> "Auto-Expand & Find Outliers"
-            DiscoveryMode.CHANNEL_SCAN -> "Scan Channel Shorts"
-            DiscoveryMode.SIMILAR_TO_OUTLIER -> "Find Similar Shorts"
-            DiscoveryMode.KEYWORD -> appStrings.findOutliersBtn
-          },
-          fontSize = 17.sp,
-          fontWeight = FontWeight.Bold,
-          color = Color.White
-        )
-      }
-    }
-
-    // Live Progress Message
-    if (progressMessage != null) {
-      Spacer(modifier = Modifier.height(12.dp))
-      Box(
-        modifier = Modifier
-          .fillMaxWidth()
-          .clip(RoundedCornerShape(12.dp))
-          .background(SecondaryCyan.copy(alpha = 0.12f))
-          .padding(horizontal = 14.dp, vertical = 10.dp)
-      ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-          CircularProgressIndicator(
-            color = SecondaryCyan,
-            modifier = Modifier.size(16.dp),
-            strokeWidth = 2.dp
-          )
-          Spacer(modifier = Modifier.width(10.dp))
-          Text(
-            text = progressMessage,
-            fontSize = 13.sp,
-            color = SecondaryCyan,
-            fontWeight = FontWeight.Medium
-          )
-        }
-      }
-    }
-
-    // Search history (last 20 searches with filters, one-tap re-run uses cache if fresh)
+    // 6. Recent Searches (single clean grouped card with dividers)
     val historyItems = if (searchHistory.isNotEmpty()) searchHistory.take(20) else emptyList()
     if (historyItems.isNotEmpty()) {
-      Spacer(modifier = Modifier.height(24.dp))
-      Text(
-        text = "${appStrings.recentSearches} (20, filters saved)",
-        fontSize = 13.sp,
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
+      RadarSectionLabel(
+        text = appStrings.recentSearches,
+        trailing = "${historyItems.size} saved"
       )
-      Spacer(modifier = Modifier.height(8.dp))
-      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        val df = remember { SimpleDateFormat("dd MMM, HH:mm", Locale.getDefault()) }
-        historyItems.forEach { entry ->
-          val summary = buildString {
-            append(entry.mode.label)
-            append(" • ≥${OutlierCalculator.formatCompactNumber(entry.filters.minViralViews)} views")
-            append(" • ${entry.filters.minMultiplier}x")
-            append(" • ${entry.filters.recency}")
-          }
-          Card(
-            modifier = Modifier
-              .fillMaxWidth()
-              .clickable(enabled = !isQuotaBlocked) { onHistoryRerun(entry) },
-            shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-          ) {
+      val df = remember { SimpleDateFormat("dd MMM, HH:mm", Locale.getDefault()) }
+      RadarCard {
+        Column {
+          historyItems.forEachIndexed { index, entry ->
+            val summary = buildString {
+              append(entry.mode.label)
+              append(" · ≥${OutlierCalculator.formatCompactNumber(entry.filters.minViralViews)}")
+              append(" · ${entry.filters.minMultiplier}x")
+              append(" · ${entry.filters.recency}")
+            }
             Row(
-              modifier = Modifier.padding(12.dp),
+              modifier = Modifier
+                .fillMaxWidth()
+                .clickable(enabled = !isQuotaBlocked) { onHistoryRerun(entry) }
+                .padding(horizontal = RadarSpacing.md, vertical = RadarSpacing.sm),
               verticalAlignment = Alignment.CenterVertically
             ) {
               Icon(
                 imageVector = Icons.Default.History,
                 contentDescription = null,
-                tint = SecondaryCyan,
+                tint = MaterialTheme.colorScheme.secondary,
                 modifier = Modifier.size(18.dp)
               )
-              Spacer(modifier = Modifier.width(10.dp))
+              Spacer(modifier = Modifier.width(RadarSpacing.sm))
               Column(modifier = Modifier.weight(1f)) {
                 Text(
                   text = entry.displayLabel,
-                  fontSize = 13.sp,
-                  fontWeight = FontWeight.SemiBold,
+                  style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                   color = MaterialTheme.colorScheme.onSurface,
-                  maxLines = 1
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                  text = "$summary • ${df.format(Date(entry.timestamp))}",
-                  fontSize = 11.sp,
+                  text = "$summary · ${df.format(Date(entry.timestamp))}",
+                  style = MaterialTheme.typography.bodySmall,
                   color = MaterialTheme.colorScheme.onSurfaceVariant,
-                  maxLines = 2
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis
                 )
               }
-              Text(
-                text = "Re-run",
-                fontSize = 12.sp,
-                color = if (isQuotaBlocked) MaterialTheme.colorScheme.onSurfaceVariant else PrimaryViolet,
-                fontWeight = FontWeight.SemiBold
+              Spacer(modifier = Modifier.width(RadarSpacing.xs))
+              RadarStatusPill(
+                text = "Run",
+                contentColor = if (isQuotaBlocked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+                containerColor = if (isQuotaBlocked) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.primaryContainer,
+                icon = Icons.Default.PlayArrow
+              )
+            }
+            if (index < historyItems.lastIndex) {
+              HorizontalDivider(
+                color = radar.borderSubtle.copy(alpha = 0.5f),
+                modifier = Modifier.padding(horizontal = RadarSpacing.md)
               )
             }
           }
         }
       }
     } else if (recentSearches.isNotEmpty()) {
-      Spacer(modifier = Modifier.height(24.dp))
-      Text(
-        text = appStrings.recentSearches,
-        fontSize = 13.sp,
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
-      )
-      Spacer(modifier = Modifier.height(8.dp))
-      FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      RadarSectionLabel(text = appStrings.recentSearches)
+      FlowRow(horizontalArrangement = Arrangement.spacedBy(RadarSpacing.xs)) {
         recentSearches.forEach { query ->
           SuggestionChip(
             onClick = {
@@ -1058,50 +913,96 @@ fun HomeScreen(
               )
               if (!isQuotaBlocked) onSearchClick()
             },
-            label = { Text(query, fontSize = 12.sp) },
-            icon = { Icon(imageVector = Icons.Default.History, contentDescription = null, modifier = Modifier.size(14.dp)) }
+            label = { Text(query, style = MaterialTheme.typography.labelMedium) },
+            icon = {
+              Icon(
+                imageVector = Icons.Default.History,
+                contentDescription = null,
+                modifier = Modifier.size(14.dp)
+              )
+            }
           )
         }
       }
     }
 
-    Spacer(modifier = Modifier.height(30.dp))
+    Spacer(modifier = Modifier.height(RadarSpacing.lg))
+  }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun <T> FilterChipGroup(
+  label: String,
+  items: List<Pair<T, String>>,
+  selectedValue: T,
+  onSelect: (T) -> Unit
+) {
+  Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Text(
+      text = label,
+      style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+      color = MaterialTheme.colorScheme.onSurface
+    )
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(RadarSpacing.xs)) {
+      items.forEach { (value, text) ->
+        ElevatedFilterChip(
+          selected = selectedValue == value,
+          onClick = { onSelect(value) },
+          label = { Text(text, style = MaterialTheme.typography.labelMedium) }
+        )
+      }
+    }
   }
 }
 
 @Composable
-private fun PresetChip(
+private fun PresetCard(
   title: String,
   subtitle: String,
+  selected: Boolean,
   onClick: () -> Unit,
   modifier: Modifier = Modifier
 ) {
+  val radar = MaterialTheme.radarColors
   Card(
     modifier = modifier
-      .clip(RoundedCornerShape(14.dp))
-      .clickable { onClick() },
-    shape = RoundedCornerShape(14.dp),
+      .clip(RoundedCornerShape(RadarRadius.sm))
+      .clickable(onClick = onClick),
+    shape = RoundedCornerShape(RadarRadius.sm),
+    border = BorderStroke(
+      width = if (selected) 1.5.dp else 1.dp,
+      color = if (selected) MaterialTheme.colorScheme.primary else radar.borderSubtle
+    ),
     colors = CardDefaults.cardColors(
-      containerColor = MaterialTheme.colorScheme.surface
-    )
+      containerColor = if (selected) {
+        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+      } else {
+        MaterialTheme.colorScheme.surface
+      }
+    ),
+    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
   ) {
     Column(
-      modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+      modifier = Modifier
+        .fillMaxWidth()
+        .padding(horizontal = RadarSpacing.xs, vertical = RadarSpacing.sm),
       horizontalAlignment = Alignment.CenterHorizontally
     ) {
       Text(
         text = title,
-        fontSize = 11.sp,
-        fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.onSurface,
-        maxLines = 1
+        style = MaterialTheme.typography.labelLarge,
+        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
       )
       Spacer(modifier = Modifier.height(2.dp))
       Text(
         text = subtitle,
-        fontSize = 9.sp,
+        style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        maxLines = 1
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
       )
     }
   }

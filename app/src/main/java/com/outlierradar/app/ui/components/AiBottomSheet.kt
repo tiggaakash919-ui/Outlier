@@ -3,7 +3,9 @@ package com.outlierradar.app.ui.components
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,7 +26,6 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
-import android.content.Intent
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -48,17 +49,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.outlierradar.app.domain.AiAnalysis
 import com.outlierradar.app.domain.AiUiState
 import com.outlierradar.app.domain.OutlierCalculator
 import com.outlierradar.app.domain.OutlierVideo
-import com.outlierradar.app.domain.ScriptOutline
-import com.outlierradar.app.ui.theme.AccentRed
-import com.outlierradar.app.ui.theme.BadgeGreen
-import com.outlierradar.app.ui.theme.BadgeYellow
-import com.outlierradar.app.ui.theme.PrimaryViolet
-import com.outlierradar.app.ui.theme.SecondaryCyan
+import com.outlierradar.app.ui.theme.RadarRadius
+import com.outlierradar.app.ui.theme.RadarSpacing
+import com.outlierradar.app.ui.theme.radarColors
+import com.outlierradar.app.ui.theme.tabular
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -71,11 +69,12 @@ fun AiBottomSheet(
 ) {
   val context = LocalContext.current
   val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+  val radar = MaterialTheme.radarColors
 
   fun copyText(label: String, text: String) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
-    Toast.makeText(context, "✓ Copied $label", Toast.LENGTH_SHORT).show()
+    Toast.makeText(context, "Copied $label", Toast.LENGTH_SHORT).show()
   }
 
   ModalBottomSheet(
@@ -88,42 +87,47 @@ fun AiBottomSheet(
       modifier = Modifier
         .fillMaxWidth()
         .verticalScroll(rememberScrollState())
-        .padding(horizontal = 20.dp, vertical = 8.dp)
+        .padding(horizontal = RadarSpacing.lg, vertical = RadarSpacing.xs)
     ) {
-      // Header Row
       Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
       ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-          Icon(
-            imageVector = Icons.Default.AutoAwesome,
-            contentDescription = null,
-            tint = PrimaryViolet,
-            modifier = Modifier.size(24.dp)
-          )
-          Spacer(modifier = Modifier.width(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+          Box(
+            modifier = Modifier
+              .size(36.dp)
+              .clip(RoundedCornerShape(RadarRadius.sm))
+              .background(MaterialTheme.colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center
+          ) {
+            Icon(
+              imageVector = Icons.Default.AutoAwesome,
+              contentDescription = null,
+              tint = MaterialTheme.colorScheme.primary,
+              modifier = Modifier.size(20.dp)
+            )
+          }
+          Spacer(modifier = Modifier.width(RadarSpacing.sm))
           Column {
             Text(
-              text = "Gemini Growth Breakdown",
-              fontSize = 18.sp,
-              fontWeight = FontWeight.Bold,
+              text = "AI Growth Breakdown",
+              style = MaterialTheme.typography.titleLarge,
               color = MaterialTheme.colorScheme.onSurface
             )
             Text(
-              text = "Language: $aiLanguage · ${OutlierCalculator.formatMultiplier(video.outlierMultiplier)}x Outlier",
-              fontSize = 12.sp,
-              color = SecondaryCyan
+              text = "$aiLanguage · ${OutlierCalculator.formatMultiplier(video.outlierMultiplier)}x outlier",
+              style = MaterialTheme.typography.bodySmall.tabular(),
+              color = MaterialTheme.colorScheme.secondary
             )
           }
         }
 
-        // Regenerate button
         OutlinedButton(
           onClick = onRegenerate,
           enabled = aiUiState !is AiUiState.Loading,
-          shape = RoundedCornerShape(12.dp),
+          shape = RoundedCornerShape(RadarRadius.sm),
           modifier = Modifier.testTag("ai_regenerate_button")
         ) {
           Icon(
@@ -132,25 +136,19 @@ fun AiBottomSheet(
             modifier = Modifier.size(16.dp)
           )
           Spacer(modifier = Modifier.width(4.dp))
-          Text("Regenerate", fontSize = 12.sp)
+          Text("Refresh", style = MaterialTheme.typography.labelMedium)
         }
       }
 
-      Spacer(modifier = Modifier.height(10.dp))
+      Spacer(modifier = Modifier.height(RadarSpacing.sm))
 
-      // Video Context Pill
-      Card(
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(
-          containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
-        ),
-        modifier = Modifier.fillMaxWidth()
+      RadarCard(
+        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
       ) {
-        Column(modifier = Modifier.padding(12.dp)) {
+        Column(modifier = Modifier.padding(RadarSpacing.sm)) {
           Text(
             text = video.title,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
@@ -158,75 +156,76 @@ fun AiBottomSheet(
           Spacer(modifier = Modifier.height(4.dp))
           Text(
             text = "${video.channelTitle} (~${OutlierCalculator.formatCompactNumber(video.subscriberCount)} subs) · ${OutlierCalculator.formatCompactNumber(video.views)} views vs ${OutlierCalculator.formatCompactNumber(video.channelMedianViews)} median",
-            fontSize = 11.sp,
+            style = MaterialTheme.typography.labelSmall.tabular(),
             color = MaterialTheme.colorScheme.onSurfaceVariant
           )
         }
       }
 
-      Spacer(modifier = Modifier.height(14.dp))
+      Spacer(modifier = Modifier.height(RadarSpacing.md))
 
       when (aiUiState) {
         is AiUiState.Idle, is AiUiState.Loading -> {
           Column(
             modifier = Modifier
               .fillMaxWidth()
-              .padding(vertical = 36.dp),
+              .padding(vertical = RadarSpacing.xxl),
             horizontalAlignment = Alignment.CenterHorizontally
           ) {
             CircularProgressIndicator(
-              color = PrimaryViolet,
-              modifier = Modifier.size(40.dp),
+              color = MaterialTheme.colorScheme.primary,
+              modifier = Modifier.size(36.dp),
               strokeWidth = 3.dp
             )
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(RadarSpacing.sm))
             Text(
-              text = "Gemini outlier metadata analyze kar raha hai...",
-              fontSize = 14.sp,
-              fontWeight = FontWeight.Medium,
-              color = SecondaryCyan
+              text = "Analyzing outlier signals...",
+              style = MaterialTheme.typography.bodyMedium,
+              color = MaterialTheme.colorScheme.onSurfaceVariant
             )
           }
         }
 
         is AiUiState.Error -> {
-          Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = AccentRed.copy(alpha = 0.14f)),
-            modifier = Modifier
-              .fillMaxWidth()
-              .testTag("ai_error_card")
+          RadarCard(
+            containerColor = radar.dangerContainer,
+            borderColor = radar.danger.copy(alpha = 0.35f),
+            modifier = Modifier.testTag("ai_error_card")
           ) {
             Column(
-              modifier = Modifier.padding(16.dp),
+              modifier = Modifier
+                .fillMaxWidth()
+                .padding(RadarSpacing.md),
               horizontalAlignment = Alignment.CenterHorizontally
             ) {
               Icon(
                 imageVector = Icons.Default.ErrorOutline,
                 contentDescription = null,
-                tint = AccentRed,
-                modifier = Modifier.size(32.dp)
+                tint = radar.danger,
+                modifier = Modifier.size(28.dp)
               )
-              Spacer(modifier = Modifier.height(8.dp))
+              Spacer(modifier = Modifier.height(RadarSpacing.xs))
               Text(
-                text = "AI request fail ho gaya",
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                color = AccentRed
+                text = "Analysis failed",
+                style = MaterialTheme.typography.titleMedium,
+                color = radar.danger
               )
               Spacer(modifier = Modifier.height(4.dp))
               Text(
                 text = aiUiState.message,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
               )
-              Spacer(modifier = Modifier.height(12.dp))
+              Spacer(modifier = Modifier.height(RadarSpacing.sm))
               Button(
                 onClick = onRegenerate,
-                colors = ButtonDefaults.buttonColors(containerColor = AccentRed),
-                shape = RoundedCornerShape(12.dp)
+                colors = ButtonDefaults.buttonColors(
+                  containerColor = radar.danger,
+                  contentColor = Color.White
+                ),
+                shape = RoundedCornerShape(RadarRadius.sm)
               ) {
-                Text("Try Again", color = Color.White)
+                Text("Try again")
               }
             }
           }
@@ -236,35 +235,26 @@ fun AiBottomSheet(
           val analysis: AiAnalysis = aiUiState.analysis
 
           if (aiUiState.isCached) {
-            Box(
-              modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
-                .background(BadgeGreen.copy(alpha = 0.15f))
-                .padding(horizontal = 8.dp, vertical = 4.dp)
-            ) {
-              Text(
-                text = "⚡ Loaded from cache (0 tokens)",
-                fontSize = 11.sp,
-                color = BadgeGreen,
-                fontWeight = FontWeight.Medium
-              )
-            }
-            Spacer(modifier = Modifier.height(10.dp))
+            RadarStatusPill(
+              text = "Loaded from cache (0 tokens)",
+              contentColor = radar.positive,
+              containerColor = radar.positiveContainer
+            )
+            Spacer(modifier = Modifier.height(RadarSpacing.sm))
           }
 
           if (analysis.thumbnailAnalysis.isNotBlank()) {
-            AiSectionHeader(title = "🖼️ Thumbnail Analysis", color = SecondaryCyan)
+            AiSectionHeader(title = "Thumbnail Analysis", color = MaterialTheme.colorScheme.secondary)
             AiCopyableItemCard(
               text = analysis.thumbnailAnalysis,
               rawCopyText = analysis.thumbnailAnalysis,
               label = "Thumbnail Analysis",
               onCopy = ::copyText
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(RadarSpacing.sm))
           }
 
-          // 1. Why Viral (3 points)
-          AiSectionHeader(title = "🔥 Why It Went Viral", color = BadgeGreen)
+          AiSectionHeader(title = "Why It Went Viral", color = radar.positive)
           analysis.whyViral.forEachIndexed { idx, point ->
             AiCopyableItemCard(
               text = "${idx + 1}. $point",
@@ -275,8 +265,8 @@ fun AiBottomSheet(
           }
 
           if (analysis.targetAudience.isNotBlank()) {
-            Spacer(modifier = Modifier.height(12.dp))
-            AiSectionHeader(title = "🎯 Target Audience", color = PrimaryViolet)
+            Spacer(modifier = Modifier.height(RadarSpacing.sm))
+            AiSectionHeader(title = "Target Audience", color = MaterialTheme.colorScheme.primary)
             AiCopyableItemCard(
               text = analysis.targetAudience,
               rawCopyText = analysis.targetAudience,
@@ -286,8 +276,8 @@ fun AiBottomSheet(
           }
 
           if (analysis.replicabilityScore > 0 || analysis.replicabilityReason.isNotBlank()) {
-            Spacer(modifier = Modifier.height(12.dp))
-            AiSectionHeader(title = "📈 Replicability", color = BadgeYellow)
+            Spacer(modifier = Modifier.height(RadarSpacing.sm))
+            AiSectionHeader(title = "Replicability", color = radar.warning)
             val repText = buildString {
               if (analysis.replicabilityScore > 0) append("Score: ${analysis.replicabilityScore}/10")
               if (analysis.replicabilityReason.isNotBlank()) {
@@ -303,10 +293,9 @@ fun AiBottomSheet(
             )
           }
 
-          Spacer(modifier = Modifier.height(12.dp))
+          Spacer(modifier = Modifier.height(RadarSpacing.sm))
 
-          // 2. Hook Ideas (3 punchy opening lines)
-          AiSectionHeader(title = "🎣 3 Punchy Hook Ideas", color = SecondaryCyan)
+          AiSectionHeader(title = "Hook Ideas", color = MaterialTheme.colorScheme.secondary)
           analysis.hookIdeas.forEachIndexed { idx, hook ->
             AiCopyableItemCard(
               text = "\"$hook\"",
@@ -316,10 +305,9 @@ fun AiBottomSheet(
             )
           }
 
-          Spacer(modifier = Modifier.height(12.dp))
+          Spacer(modifier = Modifier.height(RadarSpacing.sm))
 
-          // 3. Title Ideas (3 titles, max 60 chars)
-          AiSectionHeader(title = "📌 3 Viral Title Ideas (≤60 chars)", color = BadgeYellow)
+          AiSectionHeader(title = "Title Ideas (≤60 chars)", color = radar.warning)
           analysis.titleIdeas.forEachIndexed { idx, title ->
             AiCopyableItemCard(
               text = title,
@@ -329,10 +317,9 @@ fun AiBottomSheet(
             )
           }
 
-          Spacer(modifier = Modifier.height(12.dp))
+          Spacer(modifier = Modifier.height(RadarSpacing.sm))
 
-          // 4. Script Outline
-          AiSectionHeader(title = "🎬 Script Outline", color = PrimaryViolet)
+          AiSectionHeader(title = "Script Outline", color = MaterialTheme.colorScheme.primary)
           val outline = analysis.scriptOutline
           if (outline.hook0to3s.isNotBlank() || outline.body.isNotBlank() || outline.payoffLoop.isNotBlank()) {
             if (outline.hook0to3s.isNotBlank()) {
@@ -355,8 +342,8 @@ fun AiBottomSheet(
           }
 
           if (analysis.bestPostingTip.isNotBlank()) {
-            Spacer(modifier = Modifier.height(12.dp))
-            AiSectionHeader(title = "💡 Best Posting Tip", color = BadgeGreen)
+            Spacer(modifier = Modifier.height(RadarSpacing.sm))
+            AiSectionHeader(title = "Best Posting Tip", color = radar.positive)
             AiCopyableItemCard(
               text = analysis.bestPostingTip,
               rawCopyText = analysis.bestPostingTip,
@@ -365,9 +352,8 @@ fun AiBottomSheet(
             )
           }
 
-          Spacer(modifier = Modifier.height(16.dp))
+          Spacer(modifier = Modifier.height(RadarSpacing.md))
 
-          // Copy All, Share & Close Row
           val fullReport = buildString {
             appendLine("Outlier Breakdown: ${video.title}")
             appendLine("Channel: ${video.channelTitle} (${OutlierCalculator.formatMultiplier(video.outlierMultiplier)}x Outlier)")
@@ -412,16 +398,16 @@ fun AiBottomSheet(
 
           Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(RadarSpacing.xs)
           ) {
             OutlinedButton(
               onClick = { copyText("Full AI Breakdown", fullReport) },
-              shape = RoundedCornerShape(12.dp),
+              shape = RoundedCornerShape(RadarRadius.sm),
               modifier = Modifier.weight(1f)
             ) {
               Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp))
               Spacer(modifier = Modifier.width(4.dp))
-              Text("Copy All", fontSize = 12.sp)
+              Text("Copy all", style = MaterialTheme.typography.labelMedium)
             }
 
             OutlinedButton(
@@ -433,27 +419,30 @@ fun AiBottomSheet(
                 }
                 context.startActivity(Intent.createChooser(shareIntent, "Share AI Breakdown"))
               },
-              shape = RoundedCornerShape(12.dp),
+              shape = RoundedCornerShape(RadarRadius.sm),
               modifier = Modifier.weight(1f)
             ) {
               Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(15.dp))
               Spacer(modifier = Modifier.width(4.dp))
-              Text("Share as text", fontSize = 12.sp)
+              Text("Share", style = MaterialTheme.typography.labelMedium)
             }
 
             Button(
               onClick = onDismiss,
-              shape = RoundedCornerShape(12.dp),
-              colors = ButtonDefaults.buttonColors(containerColor = PrimaryViolet),
+              shape = RoundedCornerShape(RadarRadius.sm),
+              colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
+              ),
               modifier = Modifier.weight(1f)
             ) {
-              Text("Done", color = Color.White, fontSize = 12.sp)
+              Text("Done", style = MaterialTheme.typography.labelMedium)
             }
           }
         }
       }
 
-      Spacer(modifier = Modifier.height(28.dp))
+      Spacer(modifier = Modifier.height(RadarSpacing.xl))
     }
   }
 }
@@ -462,8 +451,7 @@ fun AiBottomSheet(
 private fun AiSectionHeader(title: String, color: Color) {
   Text(
     text = title,
-    fontSize = 14.sp,
-    fontWeight = FontWeight.Bold,
+    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
     color = color,
     modifier = Modifier.padding(vertical = 6.dp)
   )
@@ -476,36 +464,38 @@ private fun AiCopyableItemCard(
   label: String,
   onCopy: (String, String) -> Unit
 ) {
+  val radar = MaterialTheme.radarColors
   Card(
-    shape = RoundedCornerShape(12.dp),
+    shape = RoundedCornerShape(RadarRadius.sm),
+    border = BorderStroke(1.dp, radar.borderSubtle.copy(alpha = 0.6f)),
     colors = CardDefaults.cardColors(
-      containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f)
+      containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
     ),
+    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     modifier = Modifier
       .fillMaxWidth()
-      .padding(vertical = 4.dp)
+      .padding(vertical = 3.dp)
   ) {
     Row(
       modifier = Modifier
         .fillMaxWidth()
-        .padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
+        .padding(start = RadarSpacing.sm, top = RadarSpacing.xs, bottom = RadarSpacing.xs, end = 4.dp),
       verticalAlignment = Alignment.CenterVertically
     ) {
       Text(
         text = text,
-        fontSize = 13.sp,
-        lineHeight = 18.sp,
+        style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.weight(1f)
       )
       IconButton(
         onClick = { onCopy(label, rawCopyText) },
-        modifier = Modifier.size(48.dp) // 48dp minimum touch target
+        modifier = Modifier.size(48.dp)
       ) {
         Icon(
           imageVector = Icons.Default.ContentCopy,
           contentDescription = "Copy $label",
-          tint = SecondaryCyan,
+          tint = MaterialTheme.colorScheme.secondary,
           modifier = Modifier.size(18.dp)
         )
       }

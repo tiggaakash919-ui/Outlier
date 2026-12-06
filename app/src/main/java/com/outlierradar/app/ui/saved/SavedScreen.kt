@@ -1,5 +1,8 @@
 package com.outlierradar.app.ui.saved
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -7,13 +10,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -36,19 +37,15 @@ import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Label
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SwipeToDismissBox
@@ -70,19 +67,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import com.outlierradar.app.data.repository.SavedRepository
 import com.outlierradar.app.domain.OutlierCalculator
 import com.outlierradar.app.domain.OutlierVideo
 import com.outlierradar.app.ui.components.OutlierCard
-import com.outlierradar.app.ui.theme.AccentRed
+import com.outlierradar.app.ui.components.RadarEmptyState
+import com.outlierradar.app.ui.components.RadarMetricTile
+import com.outlierradar.app.ui.components.RadarScreenHeader
 import com.outlierradar.app.ui.theme.LocalAppStrings
-import com.outlierradar.app.ui.theme.PrimaryViolet
-import com.outlierradar.app.ui.theme.SecondaryCyan
+import com.outlierradar.app.ui.theme.RadarRadius
+import com.outlierradar.app.ui.theme.RadarSpacing
+import com.outlierradar.app.ui.theme.radarColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -113,7 +110,9 @@ fun SavedScreen(
 ) {
   val context = LocalContext.current
   val appStrings = LocalAppStrings.current
+  val radar = MaterialTheme.radarColors
   val coroutineScope = rememberCoroutineScope()
+
   var searchQuery by remember { mutableStateOf("") }
   var selectedFolder by remember { mutableStateOf("All") }
   var selectedSort by remember { mutableStateOf(SavedSort.SAVED_NEWEST) }
@@ -164,10 +163,11 @@ fun SavedScreen(
           }
           withContext(Dispatchers.IO) {
             context.contentResolver.openOutputStream(uri)?.use { out ->
-              out.write(csvBytes); out.flush()
+              out.write(csvBytes)
+              out.flush()
             }
           }
-          Toast.makeText(context, "✓ CSV exported successfully (UTF-8 with BOM)", Toast.LENGTH_SHORT).show()
+          Toast.makeText(context, "CSV exported successfully", Toast.LENGTH_SHORT).show()
         } catch (e: Exception) {
           Toast.makeText(context, "CSV export failed: ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
         }
@@ -177,7 +177,7 @@ fun SavedScreen(
 
   fun shareCsvViaFileProvider() {
     if (filteredList.isEmpty()) {
-      Toast.makeText(context, "Export/share ke liye saved items chahiye", Toast.LENGTH_SHORT).show()
+      Toast.makeText(context, "No saved items to share", Toast.LENGTH_SHORT).show()
       return
     }
     coroutineScope.launch {
@@ -207,25 +207,46 @@ fun SavedScreen(
 
   PullToRefreshBox(
     isRefreshing = false,
-    onRefresh = { /* local data; no-op refresh */ },
-    modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+    onRefresh = { },
+    modifier = modifier
+      .fillMaxSize()
+      .background(MaterialTheme.colorScheme.background)
   ) {
     LazyColumn(
-      modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-      verticalArrangement = Arrangement.spacedBy(14.dp)
+      modifier = Modifier
+        .fillMaxSize()
+        .padding(horizontal = RadarSpacing.md),
+      verticalArrangement = Arrangement.spacedBy(RadarSpacing.sm)
     ) {
       item {
-        Spacer(modifier = Modifier.height(10.dp))
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.SpaceBetween,
-          verticalAlignment = Alignment.CenterVertically
-        ) {
-          Column(modifier = Modifier.weight(1f)) {
-            Text(appStrings.savedTitle, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
-            Text("${filteredList.size} / ${savedList.size} items", fontSize = 12.sp, color = SecondaryCyan)
-          }
-          Row(verticalAlignment = Alignment.CenterVertically) {
+        Spacer(modifier = Modifier.height(RadarSpacing.xs))
+        RadarScreenHeader(
+          title = appStrings.savedTitle,
+          subtitle = "${filteredList.size} of ${savedList.size} saved",
+          trailing = {
+            IconButton(
+              onClick = {
+                if (filteredList.isEmpty()) Toast.makeText(context, "No saved outliers to export", Toast.LENGTH_SHORT).show()
+                else createDocumentLauncher.launch("outlier_radar_saved.csv")
+              },
+              modifier = Modifier.testTag("export_csv_button")
+            ) {
+              Icon(
+                Icons.Default.FileDownload,
+                contentDescription = "Export CSV",
+                tint = MaterialTheme.colorScheme.primary
+              )
+            }
+            IconButton(
+              onClick = { shareCsvViaFileProvider() },
+              modifier = Modifier.testTag("share_csv_button")
+            ) {
+              Icon(
+                Icons.Default.Share,
+                contentDescription = "Share CSV",
+                tint = MaterialTheme.colorScheme.secondary
+              )
+            }
             IconButton(onClick = { onThemeModeChange(if (themeMode.equals("LIGHT", true)) "DARK" else "LIGHT") }) {
               Icon(
                 if (themeMode.equals("LIGHT", true)) Icons.Default.DarkMode else Icons.Default.LightMode,
@@ -233,62 +254,40 @@ fun SavedScreen(
                 tint = MaterialTheme.colorScheme.onBackground
               )
             }
-            OutlinedButton(
-              onClick = {
-                if (filteredList.isEmpty()) Toast.makeText(context, "No saved outliers to export", Toast.LENGTH_SHORT).show()
-                else createDocumentLauncher.launch("outlier_radar_saved.csv")
-              },
-              shape = RoundedCornerShape(12.dp),
-              modifier = Modifier.testTag("export_csv_button")
-            ) {
-              Icon(Icons.Default.FileDownload, contentDescription = null, modifier = Modifier.size(16.dp))
-              Spacer(modifier = Modifier.width(4.dp))
-              Text("CSV", fontSize = 12.sp)
-            }
-            Spacer(modifier = Modifier.width(6.dp))
-            Button(
-              onClick = { shareCsvViaFileProvider() },
-              shape = RoundedCornerShape(12.dp),
-              colors = ButtonDefaults.buttonColors(containerColor = PrimaryViolet),
-              modifier = Modifier.testTag("share_csv_button")
-            ) {
-              Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp))
-              Spacer(modifier = Modifier.width(4.dp))
-              Text("Share", fontSize = 12.sp, color = Color.White)
-            }
           }
-        }
+        )
 
         if (savedList.isNotEmpty()) {
-          Spacer(modifier = Modifier.height(10.dp))
+          Spacer(modifier = Modifier.height(RadarSpacing.sm))
           val avgMultiplier = filteredList.map { it.outlierMultiplier }.average().takeIf { !it.isNaN() } ?: 0.0
           val maxViews = filteredList.maxOfOrNull { it.views } ?: 0L
           val minSubs = filteredList.minOfOrNull { it.subscriberCount } ?: 0L
-          Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            modifier = Modifier.fillMaxWidth()
+
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(RadarSpacing.xs)
           ) {
-            Row(
-              modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp, horizontal = 12.dp),
-              horizontalArrangement = Arrangement.SpaceEvenly
-            ) {
-              Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("${OutlierCalculator.formatMultiplier(avgMultiplier)}x", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = PrimaryViolet)
-                Text("Avg Multiplier", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-              }
-              Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(OutlierCalculator.formatCompactNumber(maxViews), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = SecondaryCyan)
-                Text("Peak Views", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-              }
-              Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("~${OutlierCalculator.formatCompactNumber(minSubs)}", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AccentRed)
-                Text("Smallest Subs", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-              }
-            }
+            RadarMetricTile(
+              label = "Avg multiplier",
+              value = "${OutlierCalculator.formatMultiplier(avgMultiplier)}x",
+              valueColor = MaterialTheme.colorScheme.primary,
+              modifier = Modifier.weight(1f)
+            )
+            RadarMetricTile(
+              label = "Peak views",
+              value = OutlierCalculator.formatCompactNumber(maxViews),
+              valueColor = MaterialTheme.colorScheme.secondary,
+              modifier = Modifier.weight(1f)
+            )
+            RadarMetricTile(
+              label = "Smallest sub",
+              value = "~${OutlierCalculator.formatCompactNumber(minSubs)}",
+              valueColor = radar.positive,
+              modifier = Modifier.weight(1f)
+            )
           }
 
-          Spacer(modifier = Modifier.height(10.dp))
+          Spacer(modifier = Modifier.height(RadarSpacing.sm))
 
           OutlinedTextField(
             value = searchQuery,
@@ -298,41 +297,61 @@ fun SavedScreen(
             leadingIcon = { Icon(imageVector = Icons.Default.Search, contentDescription = null) },
             trailingIcon = {
               if (searchQuery.isNotEmpty()) {
-                IconButton(onClick = { searchQuery = "" }) { Icon(imageVector = Icons.Default.Clear, contentDescription = "Clear search") }
+                IconButton(onClick = { searchQuery = "" }) {
+                  Icon(imageVector = Icons.Default.Clear, contentDescription = "Clear search")
+                }
               }
             },
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(RadarRadius.sm),
             colors = OutlinedTextFieldDefaults.colors(
               focusedContainerColor = MaterialTheme.colorScheme.surface,
-              unfocusedContainerColor = MaterialTheme.colorScheme.surface
+              unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+              focusedBorderColor = MaterialTheme.colorScheme.primary,
+              unfocusedBorderColor = radar.borderSubtle
             ),
-            modifier = Modifier.fillMaxWidth().testTag("search_saved_input")
+            modifier = Modifier
+              .fillMaxWidth()
+              .testTag("search_saved_input")
           )
 
-          Spacer(modifier = Modifier.height(8.dp))
-          Text("Folders", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-          Spacer(modifier = Modifier.height(4.dp))
-          Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          Spacer(modifier = Modifier.height(RadarSpacing.xs))
+
+          Row(
+            modifier = Modifier
+              .fillMaxWidth()
+              .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(RadarSpacing.xs)
+          ) {
             (listOf("All") + availableFolders).distinct().forEach { folder ->
               FilterChip(
                 selected = selectedFolder.equals(folder, ignoreCase = true),
                 onClick = { selectedFolder = folder },
-                label = { Text(folder, fontSize = 12.sp) },
+                label = { Text(folder, style = MaterialTheme.typography.labelMedium) },
                 leadingIcon = { Icon(Icons.Default.Folder, contentDescription = null, modifier = Modifier.size(14.dp)) },
                 colors = FilterChipDefaults.filterChipColors(
-                  selectedContainerColor = PrimaryViolet.copy(alpha = 0.22f),
-                  selectedLabelColor = MaterialTheme.colorScheme.onSurface
+                  selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                  selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
                 )
               )
             }
           }
 
-          Spacer(modifier = Modifier.height(6.dp))
-          Text("Sort", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-          Spacer(modifier = Modifier.height(4.dp))
-          FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+          Row(
+            modifier = Modifier
+              .fillMaxWidth()
+              .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(RadarSpacing.xs)
+          ) {
             SavedSort.entries.forEach { opt ->
-              FilterChip(selected = selectedSort == opt, onClick = { selectedSort = opt }, label = { Text(opt.label, fontSize = 11.sp) })
+              FilterChip(
+                selected = selectedSort == opt,
+                onClick = { selectedSort = opt },
+                label = { Text(opt.label, style = MaterialTheme.typography.labelMedium) },
+                colors = FilterChipDefaults.filterChipColors(
+                  selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                  selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+              )
             }
           }
         }
@@ -340,23 +359,25 @@ fun SavedScreen(
 
       if (savedList.isEmpty()) {
         item {
-          Card(
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp)
-          ) {
-            Column(modifier = Modifier.padding(28.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-              Icon(Icons.Default.BookmarkBorder, contentDescription = null, tint = PrimaryViolet, modifier = Modifier.size(54.dp))
-              Spacer(modifier = Modifier.height(14.dp))
-              Text(appStrings.savedEmptyTitle, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center)
-              Spacer(modifier = Modifier.height(6.dp))
-              Text(appStrings.savedEmptySubtitle, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-            }
-          }
+          RadarEmptyState(
+            icon = Icons.Default.BookmarkBorder,
+            title = appStrings.savedEmptyTitle,
+            subtitle = appStrings.savedEmptySubtitle,
+            modifier = Modifier.padding(vertical = RadarSpacing.lg)
+          )
         }
       } else if (filteredList.isEmpty()) {
         item {
-          Text("Is filter/search me koi saved item nahi mila.", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 20.dp))
+          RadarEmptyState(
+            icon = Icons.Default.SearchOff,
+            title = "No matches in this folder or query",
+            subtitle = "Try clearing the search input or switching to All folders.",
+            primaryActionLabel = "Reset filters",
+            onPrimaryAction = {
+              searchQuery = ""
+              selectedFolder = "All"
+            }
+          )
         }
       } else {
         items(items = filteredList, key = { it.videoId }) { video ->
@@ -367,40 +388,33 @@ fun SavedScreen(
             }
           }
 
-          Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.spacedBy(8.dp),
-              verticalAlignment = Alignment.CenterVertically
-            ) {
-              FilterChip(
-                selected = false,
-                onClick = { folderEditFor = video },
-                label = { Text("📁 ${video.savedFolder.ifBlank { "Ideas to shoot" }}", fontSize = 11.sp) }
-              )
-              FilterChip(
-                selected = false,
-                onClick = { tagEditFor = video },
-                label = {
-                  val tagsText = if (video.savedUserTags.isEmpty()) "Add tags" else video.savedUserTags.joinToString(", ").take(24)
-                  Text("🏷 $tagsText", fontSize = 11.sp, maxLines = 1)
-                }
-              )
-            }
-
+          Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             SwipeToDismissBox(
               state = dismissState,
               modifier = Modifier.animateItem(),
               backgroundContent = {
                 val bgColor by animateColorAsState(
-                  targetValue = if (dismissState.targetValue == SwipeToDismissBoxValue.Settled) MaterialTheme.colorScheme.surfaceVariant else AccentRed.copy(alpha = 0.85f),
+                  targetValue = if (dismissState.targetValue == SwipeToDismissBoxValue.Settled) {
+                    MaterialTheme.colorScheme.surfaceVariant
+                  } else {
+                    radar.danger
+                  },
                   label = "swipe_bg"
                 )
                 Box(
-                  modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(20.dp)).background(bgColor).padding(horizontal = 24.dp),
+                  modifier = Modifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(RadarRadius.md))
+                    .background(bgColor)
+                    .padding(horizontal = RadarSpacing.xl),
                   contentAlignment = Alignment.CenterEnd
                 ) {
-                  Icon(Icons.Default.Delete, contentDescription = "Remove saved item", tint = Color.White, modifier = Modifier.size(28.dp))
+                  Icon(
+                    Icons.Default.Delete,
+                    contentDescription = "Remove saved item",
+                    tint = Color.White,
+                    modifier = Modifier.size(24.dp)
+                  )
                 }
               }
             ) {
@@ -414,19 +428,43 @@ fun SavedScreen(
                 },
                 onSaveToggle = { onRemove(video.videoId) },
                 onCopyClick = { label, content ->
-                  val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                  clipboard.setPrimaryClip(android.content.ClipData.newPlainText(label, content))
-                  Toast.makeText(context, "✓ $label copied", Toast.LENGTH_SHORT).show()
+                  val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                  clipboard.setPrimaryClip(ClipData.newPlainText(label, content))
+                  Toast.makeText(context, "$label copied", Toast.LENGTH_SHORT).show()
                 },
                 onAiClick = onAiClick,
                 onCardClick = onCardClick
+              )
+            }
+
+            Row(
+              modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = RadarSpacing.xxs),
+              horizontalArrangement = Arrangement.spacedBy(RadarSpacing.xs),
+              verticalAlignment = Alignment.CenterVertically
+            ) {
+              FilterChip(
+                selected = false,
+                onClick = { folderEditFor = video },
+                leadingIcon = { Icon(Icons.Default.Folder, contentDescription = null, modifier = Modifier.size(14.dp)) },
+                label = { Text(video.savedFolder.ifBlank { "Ideas to shoot" }, style = MaterialTheme.typography.labelSmall) }
+              )
+              FilterChip(
+                selected = false,
+                onClick = { tagEditFor = video },
+                leadingIcon = { Icon(Icons.Default.Label, contentDescription = null, modifier = Modifier.size(14.dp)) },
+                label = {
+                  val tagsText = if (video.savedUserTags.isEmpty()) "Add tags" else video.savedUserTags.joinToString(", ").take(24)
+                  Text(tagsText, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                }
               )
             }
           }
         }
       }
 
-      item { Spacer(modifier = Modifier.height(30.dp)) }
+      item { Spacer(modifier = Modifier.height(RadarSpacing.xl)) }
     }
   }
 
@@ -468,25 +506,36 @@ private fun FolderPickerDialog(
   val options = (listOf("Ideas to shoot", "Done") + existing).distinct()
   AlertDialog(
     onDismissRequest = onDismiss,
-    title = { Text("Folder choose karo", fontWeight = FontWeight.Bold) },
+    title = { Text("Move to Folder", style = MaterialTheme.typography.titleLarge) },
     text = {
-      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+      Column(verticalArrangement = Arrangement.spacedBy(RadarSpacing.xs)) {
+        androidx.compose.foundation.layout.FlowRow(
+          horizontalArrangement = Arrangement.spacedBy(RadarSpacing.xs),
+          verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
           options.forEach { folder ->
-            FilterChip(selected = folder.equals(current, true), onClick = { onSelect(folder) }, label = { Text(folder, fontSize = 12.sp) })
+            FilterChip(
+              selected = folder.equals(current, true),
+              onClick = { onSelect(folder) },
+              label = { Text(folder, style = MaterialTheme.typography.labelMedium) }
+            )
           }
         }
         OutlinedTextField(
           value = custom,
           onValueChange = { custom = it },
-          label = { Text("Naya folder name") },
-          singleLine = true
+          label = { Text("New folder name") },
+          singleLine = true,
+          shape = RoundedCornerShape(RadarRadius.sm)
         )
       }
     },
     confirmButton = {
-      TextButton(onClick = { if (custom.trim().isNotBlank()) onSelect(custom.trim()) }, enabled = custom.trim().isNotBlank()) {
-        Text("Create/Set")
+      TextButton(
+        onClick = { if (custom.trim().isNotBlank()) onSelect(custom.trim()) },
+        enabled = custom.trim().isNotBlank()
+      ) {
+        Text("Create & Set")
       }
     },
     dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
@@ -502,16 +551,21 @@ private fun TagEditorDialog(
   var input by remember(current) { mutableStateOf(current.joinToString(", ")) }
   AlertDialog(
     onDismissRequest = onDismiss,
-    title = { Text("Saved tags", fontWeight = FontWeight.Bold) },
+    title = { Text("Saved Tags", style = MaterialTheme.typography.titleLarge) },
     text = {
       Column {
-        Text("Comma se alag tags daalo (e.g. hook, tutorial, remake)", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+          "Separate tags with commas (e.g. hook, tutorial, remake)",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(RadarSpacing.xs))
         OutlinedTextField(
           value = input,
           onValueChange = { input = it },
           label = { Text("Tags") },
-          singleLine = false
+          singleLine = false,
+          shape = RoundedCornerShape(RadarRadius.sm)
         )
       }
     },
